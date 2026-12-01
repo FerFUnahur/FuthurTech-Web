@@ -14,26 +14,30 @@ function Cart() {
   const [ordering, setOrdering] = useState(false)
   const [orderSuccess, setOrderSuccess] = useState(false)
 
-  const handleCheckout = async () => {
-    if (!user) { navigate('/login'); return }
-    if (user.role === 'admin') { 
-      warning('Los administradores no pueden realizar compras')
-      return 
+    const handleCheckout = async () => {
+      if (!user) { navigate('/login'); return }
+      if (user.role === 'admin') {
+        warning('Los administradores no pueden realizar compras')
+        return
+      }
+      setOrdering(true)
+      try {
+        const res = await api.post('/orders', {
+          items: items.map(i => ({ productId: i.id, quantity: i.quantity }))
+        })
+        clearCart()
+        if (res.data.paymentUrl) {
+          window.location.href = res.data.paymentUrl
+          return
+        }
+        setOrderSuccess(true)
+        success('¡Pedido realizado con éxito!')
+      } catch (err) {
+        toastError(err?.response?.data?.error || 'Error al crear el pedido')
+      } finally {
+        setOrdering(false)
+      }
     }
-    setOrdering(true)
-    try {
-      await api.post('/orders', {
-        items: items.map(i => ({ productId: i.id, quantity: i.quantity }))
-      })
-      setOrderSuccess(true)
-      clearCart()
-      success('¡Pedido realizado con éxito!')
-    } catch {
-      toastError('Error al crear el pedido')
-    } finally {
-      setOrdering(false)
-    }
-  }
 
   if (orderSuccess) {
     return (
