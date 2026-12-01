@@ -2,7 +2,8 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const { literal, Op } = require('sequelize');
 const sequelize = require('../config/database');
-const { Order, OrderItem, Product } = require('../models');
+const { Order, OrderItem, Product, User } = require('../models');
+const { queueEmail, sendPendingEmails } = require('./mail.service');
 
 const MONEDA_PESOS = '032'; // Pesos argentinos (código ISO 4217)
 const ESTADOS_FALLIDOS = ['EXPIRED', 'FAILED', 'FAILED_CHECKOUT'];
@@ -11,7 +12,6 @@ let tokenGuardado = null;
 
 const sinBarraFinal = (url) => String(url || '').replace(/\/$/, '');
 const urlPublica = () => sinBarraFinal(process.env.PUBLIC_URL || 'http://localhost:5173');
-// SiPago trabaja en centavos.
 const pesosACentavos = (pesos) => Math.round(Number(pesos) * 100);
 
 function sipagoConfigurado() {
@@ -19,7 +19,6 @@ function sipagoConfigurado() {
     .every((name) => process.env[name]);
 }
 
-// SiPago usa tokens que vencen: se reutiliza el mismo hasta un minuto antes.
 async function obtenerTokenSipago() {
   if (tokenGuardado && tokenGuardado.expiresAt > Date.now() + 60000) return tokenGuardado.value;
 
@@ -37,7 +36,6 @@ async function obtenerTokenSipago() {
   if (!response.ok) throw new Error(`SiPago (auth) respondió ${response.status}`);
 
   const { access_token: token, expires_in: expiresIn } = await response.json();
-  // La documentación recomienda tomar el vencimiento del campo exp del token.
   const exp = jwt.decode(token)?.exp;
   tokenGuardado = {
     value: token,
@@ -60,7 +58,6 @@ async function llamarSipago(path, options = {}) {
   return response.json();
 }
 
-// Crea la orden en SiPago para un pedido ya guardado y devuelve el link de pago.
 async function crearLinkDePago(order, items) {
   const sitio = urlPublica();
   const attributes = {
@@ -72,7 +69,6 @@ async function crearLinkDePago(order, items) {
     })),
     webhookUrl: `${sitio}/api/webhooks/sipago?token=${encodeURIComponent(process.env.SIPAGO_WEBHOOK_TOKEN)}`,
   };
-  // SiPago solo acepta direcciones de retorno con https.
   if (sitio.startsWith('https://')) {
     attributes.redirect_urls = {
       success: `${sitio}/dashboard?pedido=${order.id}&pago=aprobado`,
@@ -105,26 +101,55 @@ async function marcarPagado(order, { amountCents, paymentId }) {
   if (amountCents !== pesosACentavos(order.total)) {
     await order.update({ status: 'revision', paymentId });
     console.warn(`Pedido ${order.id}: SiPago cobró ${amountCents} centavos y el pedido es de ${order.total}. Revisar.`);
+    await avisarAVentas(
+      `Revisar pago del pedido #${order.id}`,
+      `SiPago cobró un monto distinto al del pedido #${order.id}. No se marcó como pagado.`,
+    );
     return;
   }
 
   await sequelize.transaction(async (transaction) => {
-    // SiPago puede repetir avisos: solo el primero cambia el pedido.
     const [claimed] = await Order.update(
       { status: 'pagado', paymentId, paidAt: new Date() },
       { where: { id: order.id, status: 'pendiente' }, transaction },
     );
     if (claimed === 0) return;
 
-    const items = await OrderItem.findAll({ where: { orderId: order.id }, transaction });
+    const items = await OrderItem.findAll({ where: { orderId: order.id }, include: [Product], transaction });
+    const faltantes = [];
     for (const item of items) {
       const [updated] = await Product.update(
         { stock: literal(`stock - ${Number(item.quantity)}`) },
         { where: { id: item.productId, stock: { [Op.gte]: item.quantity } }, transaction },
       );
-      if (updated === 0) console.warn(`Pedido ${order.id}: sin stock suficiente del producto ${item.productId}`);
+      if (updated === 0) faltantes.push(item.Product?.name ?? `producto ${item.productId}`);
     }
+
+    const detalle = items
+      .map((item) => `- ${item.Product?.name ?? `Producto ${item.productId}`} x${item.quantity}: $${item.price * item.quantity}`)
+      .join('\n');
+    const comprador = await User.findByPk(order.userId, { transaction });
+    if (comprador) {
+      await queueEmail({
+        to: comprador.email,
+        subject: `Recibimos tu pago - Pedido #${order.id}`,
+        body: `¡Hola ${comprador.name}!\n\nRecibimos el pago de tu pedido #${order.id}:\n\n${detalle}\n\nTotal: $${order.total}\n\nTe vamos a escribir para coordinar el envío.\n\nFuthurTech`,
+      }, { transaction });
+    }
+    await avisarAVentas(
+      `${faltantes.length ? 'SIN STOCK - ' : ''}Nueva venta: pedido #${order.id}`,
+      `Pedido #${order.id}\nCliente: ${comprador?.name ?? ''} <${comprador?.email ?? ''}>\nPago SiPago: ${paymentId}\n\n${detalle}\n\nTotal: $${order.total}`
+        + (faltantes.length ? `\n\nSe vendió sin stock registrado de: ${faltantes.join(', ')}` : ''),
+      { transaction },
+    );
   });
+  sendPendingEmails().catch(console.error);
+}
+
+async function avisarAVentas(subject, body, options) {
+  if (process.env.CONTACT_TO) {
+    await queueEmail({ to: process.env.CONTACT_TO, subject, body }, options);
+  }
 }
 
 async function aplicarResultadoDePago(order, { status, amountCents, paymentId }) {

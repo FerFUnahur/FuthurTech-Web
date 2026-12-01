@@ -6,7 +6,6 @@ if (!process.env.JWT_SECRET) {
 const production = process.env.NODE_ENV === 'production';
 const resetRequested = process.argv.includes('--seed') || process.argv.includes('--force');
 if (production && resetRequested) {
-  // --seed y --force borran toda la base: nunca en producción.
   throw new Error('--seed y --force están deshabilitados en producción');
 }
 
@@ -15,11 +14,11 @@ const cors = require('cors');
 const sequelize = require('./src/config/database');
 require('./src/models/index');
 const { sincronizarOrdenesPendientes } = require('./src/services/sipago.service');
+const { sendPendingEmails } = require('./src/services/mail.service');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
 
-// En producción, solo el dominio del sitio puede llamar a la API desde el navegador.
 app.use(cors(process.env.CORS_ORIGIN ? { origin: process.env.CORS_ORIGIN } : {}));
 // SiPago puede mandar los avisos como application/vnd.api+json.
 app.use(express.json({ limit: '100kb', type: ['application/json', 'application/vnd.api+json'] }));
@@ -35,6 +34,7 @@ app.use('/api', require('./src/routes/lessonRoutes'));
 app.use('/api', require('./src/routes/enrollmentRoutes'));
 app.use('/api/certificates', require('./src/routes/certificateRoutes'));
 app.use('/api/webhooks', require('./src/routes/webhookRoutes'));
+app.use('/api/contact', require('./src/routes/contactRoutes'));
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 
@@ -53,6 +53,7 @@ if (process.argv.includes('--seed')) {
   sequelize.sync({ force: process.argv.includes('--force') }).then(() => {
     console.log('Base de datos sincronizada');
     setInterval(() => sincronizarOrdenesPendientes().catch(console.error), 5 * 60 * 1000);
+    setInterval(() => sendPendingEmails().catch(console.error), 30 * 1000);
     app.listen(PORT, () => {
       console.log(`Servidor corriendo en http://localhost:${PORT}`);
     });

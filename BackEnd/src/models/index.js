@@ -9,6 +9,8 @@ const Lesson = require('./Lesson');
 const Enrollment = require('./Enrollment');
 const LessonProgress = require('./LessonProgress');
 const Certificate = require('./Certificate');
+const ContactMessage = require('./ContactMessage');
+const Email = require('./Email');
 
 User.hasMany(Order, { foreignKey: 'userId' });
 Order.belongsTo(User, { foreignKey: 'userId' });
@@ -49,4 +51,5 @@ Certificate.belongsTo(Course, { foreignKey: 'courseId' });
 module.exports = {
   User, Category, Product, Order, OrderItem,
   Course, Module, Lesson, Enrollment, LessonProgress, Certificate,
+  ContactMessage, Email,
 };
