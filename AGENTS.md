@@ -22,7 +22,7 @@ npm run reset                  # `node --force --seed` — drop & reseed
 ```
 - Seed creates: 3 users, 6 products, 3 courses with modules/lessons, 1 enrollment, 1 certificate.
 - SQLite database auto-creates at `BackEnd/database.sqlite` (gitignored).
-- `.env` must contain `PORT=3001` and `JWT_SECRET=futhurtech_secret_key_2026`.
+- `.env` must contain `PORT=3001` and a `JWT_SECRET` generated with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` (see `BackEnd/.env.example`).
 
 **FrontEnd** (run after BackEnd):
 ```bash

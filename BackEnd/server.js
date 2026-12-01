@@ -1,4 +1,14 @@
 require('dotenv').config();
+
+if (!process.env.JWT_SECRET) {
+  throw new Error('Falta JWT_SECRET en BackEnd/.env');
+}
+const production = process.env.NODE_ENV === 'production';
+const resetRequested = process.argv.includes('--seed') || process.argv.includes('--force');
+if (production && resetRequested) {
+  throw new Error('--seed y --force están deshabilitados en producción');
+}
+
 const express = require('express');
 const cors = require('cors');
 const sequelize = require('./src/config/database');
@@ -7,8 +17,8 @@ require('./src/models/index');
 const app = express();
 const PORT = process.env.PORT || 3001;
 
-app.use(cors());
-app.use(express.json());
+app.use(cors(process.env.CORS_ORIGIN ? { origin: process.env.CORS_ORIGIN } : {}));
+app.use(express.json({ limit: '100kb' }));
 
 app.use('/api/auth', require('./src/routes/authRoutes'));
 app.use('/api/users', require('./src/routes/userRoutes'));
@@ -22,6 +32,12 @@ app.use('/api', require('./src/routes/enrollmentRoutes'));
 app.use('/api/certificates', require('./src/routes/certificateRoutes'));
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
+
+app.use((error, req, res, next) => {
+  if (res.headersSent) return next(error);
+  console.error(error);
+  res.status(error.status && error.status < 500 ? error.status : 500).json({ error: 'Error interno' });
+});
 
 if (process.argv.includes('--seed')) {
   require('./src/seeders/seed')().then(() => {

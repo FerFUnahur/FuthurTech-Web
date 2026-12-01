@@ -48,33 +48,35 @@ exports.updateLastLesson = async (req, res) => {
 exports.markLesson = async (req, res) => {
   const lesson = await Lesson.findByPk(req.params.lessonId);
   if (!lesson) return res.status(404).json({ error: 'Lección no encontrada' });
+  const mod = await Module.findByPk(lesson.moduleId);
+  if (!mod) return res.status(404).json({ error: 'Módulo no encontrado' });
+
+  // Solo se puede marcar una lección de un curso en el que estés inscripto.
+  const enrollment = await Enrollment.findOne({
+    where: { userId: req.user.id, courseId: mod.courseId },
+    include: [{ model: Course, include: [{ model: Module, include: [Lesson] }] }],
+  });
+  if (!enrollment) return res.status(403).json({ error: 'No estás inscripto en este curso' });
+
   const [progress, created] = await LessonProgress.findOrCreate({
-    where: { userId: req.user.id, lessonId: req.params.lessonId },
+    where: { userId: req.user.id, lessonId: lesson.id },
     defaults: { completed: true, completedAt: new Date() },
   });
   if (!created && !progress.completed) {
     await progress.update({ completed: true, completedAt: new Date() });
   }
-  const mod = await Module.findByPk(lesson.moduleId);
-  if (mod) {
-    const enrollment = await Enrollment.findOne({
-      where: { userId: req.user.id, courseId: mod.courseId },
-      include: [{ model: Course, include: [{ model: Module, include: [Lesson] }] }],
-    });
-    if (enrollment) {
-      const allLessons = enrollment.Course.Modules.flatMap(m => m.Lessons);
-      const completedLessons = await LessonProgress.count({
-        where: { userId: req.user.id, lessonId: allLessons.map(l => l.id), completed: true },
-      });
-      const progressPct = allLessons.length > 0 ? Math.round((completedLessons / allLessons.length) * 100) : 0;
-      await enrollment.update({ progress: progressPct, completed: progressPct === 100 });
-      if (progressPct === 100) {
-        const certExists = await Certificate.findOne({ where: { userId: req.user.id, courseId: enrollment.courseId } });
-        if (!certExists) {
-          const code = uuidv4().slice(0, 8).toUpperCase();
-          await Certificate.create({ userId: req.user.id, courseId: enrollment.courseId, code });
-        }
-      }
+
+  const allLessons = enrollment.Course.Modules.flatMap(m => m.Lessons);
+  const completedLessons = await LessonProgress.count({
+    where: { userId: req.user.id, lessonId: allLessons.map(l => l.id), completed: true },
+  });
+  const progressPct = allLessons.length > 0 ? Math.round((completedLessons / allLessons.length) * 100) : 0;
+  await enrollment.update({ progress: progressPct, completed: progressPct === 100 });
+  if (progressPct === 100) {
+    const certExists = await Certificate.findOne({ where: { userId: req.user.id, courseId: enrollment.courseId } });
+    if (!certExists) {
+      const code = uuidv4().slice(0, 8).toUpperCase();
+      await Certificate.create({ userId: req.user.id, courseId: enrollment.courseId, code });
     }
   }
   res.json(progress);

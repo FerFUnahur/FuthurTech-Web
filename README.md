@@ -64,7 +64,7 @@ El servidor es el "motor" que maneja los datos. Tenés que ejecutarlo primero.
 3. Creá un archivo llamado `.env` dentro de la carpeta `BackEnd/` con el siguiente contenido:
    ```
    PORT=3001
-   JWT_SECRET=futhurtech_secret_key_2026
+   JWT_SECRET=<generá uno con: node -e "console.log(require('crypto').randomBytes(48).toString('hex'))">
    ```
 
 4. Cargá los datos de demostración:

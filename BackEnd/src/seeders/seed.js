@@ -6,6 +6,9 @@ const {
 } = require('../models');
 
 const seed = async () => {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('El seed borra toda la base: no se puede usar en producción');
+  }
   await sequelize.sync({ force: true });
 
   const hash = await bcrypt.hash('123456', 10);

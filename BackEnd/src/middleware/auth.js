@@ -1,28 +1,35 @@
 const jwt = require('jsonwebtoken');
 const { User } = require('../models');
+const JWT_SECRET = process.env.JWT_SECRET;
 
-const JWT_SECRET = process.env.JWT_SECRET || 'futhurtech_secret_key_2026';
+async function userFromRequest(req) {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith('Bearer ')) return null;
+  try {
+    const decoded = jwt.verify(header.split(' ')[1], JWT_SECRET);
+    return await User.findByPk(decoded.id);
+  } catch {
+    return null;
+  }
+}
 
 const authenticate = async (req, res, next) => {
-  try {
-    const header = req.headers.authorization;
-    if (!header || !header.startsWith('Bearer ')) {
-      return res.status(401).json({ error: 'Token requerido' });
-    }
-    const token = header.split(' ')[1];
-    const decoded = jwt.verify(token, JWT_SECRET);
-    const user = await User.findByPk(decoded.id);
-    if (!user) {
-      return res.status(401).json({ error: 'Usuario no encontrado' });
-    }
-    if (!user.active) {
-      return res.status(403).json({ error: 'Tu cuenta está desactivada' });
-    }
-    req.user = user;
-    next();
-  } catch (error) {
-    return res.status(401).json({ error: 'Token inválido' });
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Token requerido' });
   }
+  const user = await userFromRequest(req);
+  if (!user) return res.status(401).json({ error: 'Token inválido' });
+  if (!user.active) return res.status(403).json({ error: 'Tu cuenta está desactivada' });
+  req.user = user;
+  next();
+};
+
+// Para rutas publicas 
+const optionalAuthenticate = async (req, res, next) => {
+  const user = await userFromRequest(req);
+  if (user && user.active) req.user = user;
+  next();
 };
 
 const authorize = (...roles) => {
@@ -34,4 +41,4 @@ const authorize = (...roles) => {
   };
 };
 
-module.exports = { authenticate, authorize, JWT_SECRET };
+module.exports = { authenticate, optionalAuthenticate, authorize, JWT_SECRET };

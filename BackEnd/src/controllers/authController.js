@@ -3,6 +3,8 @@ const jwt = require('jsonwebtoken');
 const { User } = require('../models');
 const { JWT_SECRET } = require('../middleware/auth');
 
+const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const publicUser = (user) => ({
   id: user.id,
   name: user.name,
@@ -15,33 +17,52 @@ const publicUser = (user) => ({
 
 exports.register = async (req, res) => {
   try {
-    const { name, email, password, role, birthDate } = req.body;
+    const { name, password, birthDate } = req.body ?? {};
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+
+    if (typeof name !== 'string' || name.trim().length < 3) {
+      return res.status(400).json({ error: 'El nombre debe tener al menos 3 caracteres' });
+    }
+    if (!EMAIL_FORMAT.test(email)) {
+      return res.status(400).json({ error: 'Ingresá un email válido' });
+    }
+    if (typeof password !== 'string' || password.length < 6) {
+      return res.status(400).json({ error: 'La contraseña debe tener al menos 6 caracteres' });
+    }
+
     const exists = await User.findOne({ where: { email } });
     if (exists) return res.status(400).json({ error: 'El email ya está registrado' });
+
     const hashed = await bcrypt.hash(password, 10);
-    const user = await User.create({ name, email, password: hashed, role: role || 'student', birthDate });
-    const token = jwt.sign({ id: user.id }, JWT_SECRET, { expiresIn: '7d' });
-    res.status(201).json({
-      token,
-      user: publicUser(user),
+    // El rol NUNCA se toma del pedido: toda cuenta nueva es de estudiante.
+    // Los instructores los asigna un administrador desde el panel.
+    const user = await User.create({
+      name: name.trim(), email, password: hashed, role: 'student', birthDate: birthDate || null,
     });
+    const token = jwt.sign({ id: user.id }, JWT_SECRET, { expiresIn: '7d' });
+    res.status(201).json({ token, user: publicUser(user) });
   } catch (error) {
+    if (error.name === 'SequelizeValidationError') {
+      return res.status(400).json({ error: error.errors[0].message });
+    }
     res.status(500).json({ error: 'Error al registrar usuario' });
   }
 };
 
 exports.login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { password } = req.body ?? {};
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (!email || typeof password !== 'string') {
+      return res.status(400).json({ error: 'Credenciales inválidas' });
+    }
     const user = await User.findOne({ where: { email } });
     if (!user) return res.status(400).json({ error: 'Credenciales inválidas' });
     const match = await bcrypt.compare(password, user.password);
     if (!match) return res.status(400).json({ error: 'Credenciales inválidas' });
+    if (!user.active) return res.status(403).json({ error: 'Tu cuenta está desactivada' });
     const token = jwt.sign({ id: user.id }, JWT_SECRET, { expiresIn: '7d' });
-    res.json({
-      token,
-      user: publicUser(user),
-    });
+    res.json({ token, user: publicUser(user) });
   } catch (error) {
     res.status(500).json({ error: 'Error al iniciar sesión' });
   }
