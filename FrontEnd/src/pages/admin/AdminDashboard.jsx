@@ -47,6 +47,9 @@ function AdminDashboard() {
             <Nav.Link as={NavLink} to="/admin/pedidos" className="text-dark">
               <i className="bi bi-cart me-2"></i>Pedidos
             </Nav.Link>
+            <Nav.Link as={NavLink} to="/admin/productos" className="text-dark">
+              <i className="bi bi-box-seam me-2"></i>Productos
+            </Nav.Link>
           </Nav>
           <hr />
           <Link to="/dashboard/perfil" className="btn btn-verde btn-sm w-100">

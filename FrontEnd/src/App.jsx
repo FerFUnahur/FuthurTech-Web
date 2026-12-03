@@ -32,6 +32,7 @@ import AdminDashboard from './pages/admin/AdminDashboard'
 import AdminUsers from './pages/admin/AdminUsers'
 import AdminCourses from './pages/admin/AdminCourses'
 import AdminOrders from './pages/admin/AdminOrders'
+import AdminProducts from './pages/admin/AdminProducts'
 import InstructorDashboard from './pages/instructor/InstructorDashboard'
 import InstructorCourses from './pages/instructor/InstructorCourses'
 import InstructorCourseDetail from './pages/instructor/InstructorCourseDetail'
@@ -85,6 +86,7 @@ function App() {
                 <Route path="usuarios" element={<AdminUsers />} />
                 <Route path="cursos" element={<AdminCourses />} />
                 <Route path="pedidos" element={<AdminOrders />} />
+                <Route path="productos" element={<AdminProducts />} />
               </Route>
               <Route path="/instructor" element={<InstructorRoute><InstructorDashboard /></InstructorRoute>}>
                 <Route path="cursos" element={<InstructorCourses />} />
