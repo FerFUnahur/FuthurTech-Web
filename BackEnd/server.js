@@ -2,9 +2,11 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const sequelize = require('./src/config/database');
+const { seguridadHttp, servirFrontend } = require('./src/config/produccion');
 require('./src/models/index');
 
 const app = express();
+seguridadHttp(app);
 const PORT = process.env.PORT || 3001;
 
 app.use(cors());
@@ -22,6 +24,7 @@ app.use('/api', require('./src/routes/enrollmentRoutes'));
 app.use('/api/certificates', require('./src/routes/certificateRoutes'));
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
+servirFrontend(app);
 
 if (process.argv.includes('--seed')) {
   require('./src/seeders/seed')().then(() => {
