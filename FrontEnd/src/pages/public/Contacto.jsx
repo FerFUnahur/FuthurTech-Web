@@ -1,11 +1,30 @@
 import { useState } from 'react'
-import { Container, Row, Col, Form, Button, Alert } from 'react-bootstrap'
+import { Container, Row, Col, Form, Button, Alert, Spinner } from 'react-bootstrap'
+import api from '../../services/api'
+
+const EMPTY_FORM = { name: '', email: '', topic: '', message: '' }
 
 function Contacto() {
+  const [form, setForm] = useState(EMPTY_FORM)
   const [sent, setSent] = useState(false)
-  const handleSubmit = (e) => {
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
+
+  const handleChange = (field) => (e) => setForm({ ...form, [field]: e.target.value })
+
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    setSent(true)
+    setError('')
+    setSending(true)
+    try {
+      await api.post('/contact', form)
+      setSent(true)
+      setForm(EMPTY_FORM)
+    } catch (err) {
+      setError(err?.response?.data?.error || 'No se pudo enviar el mensaje. Probá de nuevo.')
+    } finally {
+      setSending(false)
+    }
   }
 
   return (
@@ -17,19 +36,22 @@ function Contacto() {
             <Alert variant="success">¡Mensaje enviado con éxito! Te responderemos a la brevedad.</Alert>
           ) : (
             <Form onSubmit={handleSubmit}>
+              {error && <Alert variant="danger">{error}</Alert>}
               <Row>
                 <Col md={6} className="mb-3">
                   <Form.Label>Nombre completo</Form.Label>
-                  <Form.Control type="text" required placeholder="Tu nombre" />
+                  <Form.Control type="text" required maxLength={100} placeholder="Tu nombre"
+                    value={form.name} onChange={handleChange('name')} />
                 </Col>
                 <Col md={6} className="mb-3">
                   <Form.Label>Email</Form.Label>
-                  <Form.Control type="email" required placeholder="tu@email.com" />
+                  <Form.Control type="email" required placeholder="tu@email.com"
+                    value={form.email} onChange={handleChange('email')} />
                 </Col>
               </Row>
               <Form.Group className="mb-3">
                 <Form.Label>¿Sobre qué querés consultar?</Form.Label>
-                <Form.Select required>
+                <Form.Select required value={form.topic} onChange={handleChange('topic')}>
                   <option value="">Seleccioná una opción</option>
                   <option>Cursos</option>
                   <option>Productos</option>
@@ -39,9 +61,12 @@ function Contacto() {
               </Form.Group>
               <Form.Group className="mb-3">
                 <Form.Label>Mensaje</Form.Label>
-                <Form.Control as="textarea" rows={5} required placeholder="Escribí tu mensaje..." />
+                <Form.Control as="textarea" rows={5} required maxLength={4000} placeholder="Escribí tu mensaje..."
+                  value={form.message} onChange={handleChange('message')} />
               </Form.Group>
-              <Button type="submit" className="btn-verde px-4">Enviar Mensaje</Button>
+              <Button type="submit" className="btn-verde px-4" disabled={sending}>
+                {sending ? <Spinner size="sm" animation="border" /> : 'Enviar Mensaje'}
+              </Button>
             </Form>
           )}
         </Col>
