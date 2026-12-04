@@ -1,5 +1,6 @@
 const { Op } = require('sequelize');
 const { Email } = require('../models');
+const { plantillaHtml } = require('./mail.template');
 
 const MAX_ATTEMPTS = 10;
 const MAX_DELAY = 6 * 60 * 60 * 1000;
@@ -19,6 +20,7 @@ async function deliver(email) {
       'Idempotency-Key': `email-${email.id}`,
     },
     body: JSON.stringify({
+      html: plantillaHtml(email.subject, email.body),
       from: process.env.MAIL_FROM,
       to: [email.recipient],
       subject: email.subject,
