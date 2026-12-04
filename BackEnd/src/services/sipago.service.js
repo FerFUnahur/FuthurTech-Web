@@ -86,7 +86,7 @@ async function crearLinkDePago(order, items) {
 
   await order.update({ providerOrderId });
   return url;
-}
+  }
 
 function tokenDeAvisoValido(token) {
   const secret = process.env.SIPAGO_WEBHOOK_TOKEN;
@@ -132,6 +132,7 @@ async function marcarPagado(order, { amountCents, paymentId }) {
     if (comprador) {
       await queueEmail({
         to: comprador.email,
+        replyTo: process.env.CONTACT_TO || null,
         subject: `Recibimos tu pago - Pedido #${order.id}`,
         body: `¡Hola ${comprador.name}!\n\nRecibimos el pago de tu pedido #${order.id}:\n\n${detalle}\n\nTotal: $${order.total}\n\nTe vamos a escribir para coordinar el envío.\n\nFuthurTech`,
       }, { transaction });
@@ -152,11 +153,56 @@ async function avisarAVentas(subject, body, options) {
   }
 }
 
+async function cancelarPorPagoNoCompletado(order, status) {
+  let avisado = false;
+
+  await sequelize.transaction(async (transaction) => {
+    const [claimed] = await Order.update(
+      { status: 'cancelado' },
+      { where: { id: order.id, status: 'pendiente' }, transaction },
+    );
+    if (claimed === 0) return;
+
+    const comprador = await User.findByPk(order.userId, { transaction });
+    if (!comprador) return;
+
+    const items = await OrderItem.findAll({ where: { orderId: order.id }, include: [Product], transaction });
+    const detalle = items
+      .map((item) => `- ${item.Product?.name ?? `Producto ${item.productId}`} x${item.quantity}`)
+      .join('\n');
+    const total = Number(order.total).toLocaleString('es-AR');
+    const sitio = urlPublica();
+    const vencido = status === 'EXPIRED';
+
+    const subject = vencido
+      ? `Tu pedido #${order.id} quedó pendiente de pago`
+      : `No pudimos completar tu pago - Pedido #${order.id}`;
+
+    const intro = vencido
+      ? `Vimos que empezaste una compra pero el pago no se completó, así que el pedido #${order.id} quedó sin efecto. No se realizó ningún cobro.`
+      : `No pudimos completar el pago de tu pedido #${order.id}. No se realizó ningún cobro.\nPuede haber sido un dato mal cargado o que la operación se interrumpió.`;
+
+    const invitacion = vencido
+      ? 'Si todavía te interesa, podés volver a hacer el pedido cuando quieras.'
+      : 'Podés volver a intentarlo cuando quieras, con la misma tarjeta o con otra.';
+
+    await queueEmail({
+      to: comprador.email,
+      replyTo: process.env.CONTACT_TO || null,
+      subject,
+      body: `¡Hola ${comprador.name}!\n\n${intro}\n\nPedido: #${order.id}\nTotal: $${total}\n\n${detalle}\n\n${invitacion}\n\n${sitio}/productos\n\nSi tenés alguna duda, respondé este mail y te ayudamos.\n\nFuthurTech`,
+    }, { transaction });
+    avisado = true;
+  });
+
+  if (avisado) sendPendingEmails().catch(console.error);
+}
+
 async function aplicarResultadoDePago(order, { status, amountCents, paymentId }) {
   if (status === 'SUCCESS') {
     await marcarPagado(order, { amountCents, paymentId });
   } else if (ESTADOS_FALLIDOS.includes(status) && order.status === 'pendiente') {
-    await order.update({ status: 'cancelado' });
+    await cancelarPorPagoNoCompletado(order, status);
   }
   return order.reload();
 }
