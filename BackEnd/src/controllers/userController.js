@@ -1,7 +1,18 @@
-const { User } = require('../models');
+const { User, Order, Enrollment, Certificate, Course, LessonProgress } = require('../models');
+
+const ROLES = ['student', 'instructor', 'admin'];
 
 exports.getAll = async (req, res) => {
-  const users = await User.findAll({ attributes: { exclude: ['password'] } });
+  const where = {};
+  if (req.query.role !== undefined) {
+    if (!ROLES.includes(req.query.role)) return res.status(400).json({ error: 'Rol inválido' });
+    where.role = req.query.role;
+  }
+  const users = await User.findAll({
+    where,
+    attributes: { exclude: ['password'] },
+    order: [['name', 'ASC']],
+  });
   res.json(users);
 };
 
@@ -71,6 +82,27 @@ exports.update = async (req, res) => {
 exports.remove = async (req, res) => {
   const user = await User.findByPk(req.params.id);
   if (!user) return res.status(404).json({ error: 'Usuario no encontrado' });
+
+  if (user.id === req.user.id) {
+    return res.status(400).json({ error: 'No podés eliminar tu propia cuenta' });
+  }
+  if (user.role === 'admin') {
+    return res.status(403).json({ error: 'No se puede eliminar al administrador' });
+  }
+
+  const [pedidos, inscripciones, certificados, cursos] = await Promise.all([
+    Order.count({ where: { userId: user.id } }),
+    Enrollment.count({ where: { userId: user.id } }),
+    Certificate.count({ where: { userId: user.id } }),
+    Course.count({ where: { instructorId: user.id } }),
+  ]);
+  if (pedidos || inscripciones || certificados || cursos) {
+    return res.status(409).json({
+      error: 'Este usuario tiene pedidos, cursos o certificados. Para quitarle el acceso, desactivá la cuenta en lugar de eliminarla.',
+    });
+  }
+
+  await LessonProgress.destroy({ where: { userId: user.id } });
   await user.destroy();
   res.json({ message: 'Usuario eliminado' });
 };

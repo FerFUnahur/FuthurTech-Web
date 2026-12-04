@@ -50,7 +50,7 @@ function ProductDetail() {
           <small className="text-muted">{product.Category?.name || 'General'}</small>
           <h2 className="fw-bold mt-1">{product.name}</h2>
           <p className="text-muted fs-5 mb-3">{product.description}</p>
-          <h3 className="text-azul fw-bold mb-3">${product.price.toLocaleString()}</h3>
+          <h3 className="text-azul fw-bold mb-3">${product.price.toLocaleString('es-AR')}</h3>
           <p className="mb-3"><span className="fw-semibold">Stock:</span> {product.stock} unidades</p>
           {user ? (
             added ? (

@@ -68,7 +68,7 @@ function AdminOrders() {
                     <div key={item.id} className="small">{item.Product?.name} x{item.quantity}</div>
                   ))}
                 </td>
-                <td className="fw-bold">${o.total.toLocaleString()}</td>
+                <td className="fw-bold">${o.total.toLocaleString('es-AR')}</td>
                 <td><Badge bg={statusColors[o.status] || 'secondary'}>{o.status}</Badge></td>
                 <td className="small">{new Date(o.createdAt).toLocaleDateString('es-AR')}</td>
                 <td>

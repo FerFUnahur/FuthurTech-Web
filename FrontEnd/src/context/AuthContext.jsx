@@ -10,6 +10,17 @@ export function AuthProvider({ children }) {
   const { error: toastError, warning } = useToast()
 
   useEffect(() => {
+    const alVencer = () => {
+      localStorage.removeItem('token')
+      delete api.defaults.headers.common['Authorization']
+      setUser(null)
+      warning('Tu sesión venció. Volvé a iniciar sesión.', 4000)
+    }
+    window.addEventListener('sesion-vencida', alVencer)
+    return () => window.removeEventListener('sesion-vencida', alVencer)
+  }, [warning])
+
+  useEffect(() => {
     const token = localStorage.getItem('token')
     if (token) {
       api.defaults.headers.common['Authorization'] = `Bearer ${token}`

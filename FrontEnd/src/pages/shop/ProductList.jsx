@@ -61,7 +61,7 @@ function ProductList() {
                   <Card.Title className="fw-bold mt-1">{p.name}</Card.Title>
                   <Card.Text className="text-muted small flex-grow-1">{p.description.slice(0, 80)}...</Card.Text>
                   <div className="d-flex justify-content-between align-items-center">
-                    <span className="fw-bold text-azul fs-5">${p.price.toLocaleString()}</span>
+                    <span className="fw-bold text-azul fs-5">${p.price.toLocaleString('es-AR')}</span>
                     <Button as={Link} to={`/productos/${p.id}`} variant="outline-primary" size="sm">Ver más</Button>
                   </div>
                 </Card.Body>

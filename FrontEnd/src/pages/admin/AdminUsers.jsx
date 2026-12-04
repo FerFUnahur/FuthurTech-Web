@@ -48,7 +48,7 @@ export default function AdminUsers() {
       success('Usuario eliminado correctamente')
       loadUsers()
     } catch {
-      toastError('Error al eliminar el usuario')
+      toastError(err.response?.data?.error || 'Error al eliminar el usuario', 5000)
     }
   }
 

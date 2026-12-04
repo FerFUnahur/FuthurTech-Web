@@ -78,11 +78,11 @@ function Cart() {
               {items.map(i => (
                 <tr key={i.id}>
                   <td><span className="fw-semibold">{i.name}</span></td>
-                  <td>${i.price.toLocaleString()}</td>
+                  <td>${i.price.toLocaleString('es-AR')}</td>
                   <td style={{ width: 120 }}>
                     <Form.Control type="number" min={1} value={i.quantity} onChange={e => updateQuantity(i.id, parseInt(e.target.value) || 1)} />
                   </td>
-                  <td className="fw-bold">${(i.price * i.quantity).toLocaleString()}</td>
+                  <td className="fw-bold">${(i.price * i.quantity).toLocaleString('es-AR')}</td>
                   <td>
                     <Button variant="outline-danger" size="sm" onClick={() => removeItem(i.id)}>
                       <i className="bi bi-trash"></i>
@@ -95,7 +95,7 @@ function Cart() {
           <div className="d-flex justify-content-between align-items-center border-top pt-3">
             <Button variant="outline-secondary" onClick={clearCart}>Vaciar carrito</Button>
             <div className="text-end">
-              <h4 className="fw-bold text-azul">Total: ${total.toLocaleString()}</h4>
+              <h4 className="fw-bold text-azul">Total: ${total.toLocaleString('es-AR')}</h4>
               {user?.role === 'admin' ? (
                 <Button className="btn-lg" disabled style={{ backgroundColor: '#ccc', color: '#666' }}>
                   <i className="bi bi-ban me-2"></i>Admin no puede comprar

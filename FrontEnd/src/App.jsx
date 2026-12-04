@@ -15,6 +15,7 @@ import Home from './pages/public/Home'
 import Nosotros from './pages/public/Nosotros'
 import Faq from './pages/public/Faq'
 import Guia from './pages/public/Guia'
+import VerificarCertificado from './pages/public/VerificarCertificado'
 import Contacto from './pages/public/Contacto'
 import NotFound from './pages/public/NotFound'
 import Login from './pages/auth/Login'
@@ -70,6 +71,8 @@ function App() {
               <Route path="/faq" element={<Faq />} />
               <Route path="/contacto" element={<Contacto />} />
               <Route path="/guia" element={<Guia />} />
+              <Route path="/verificar" element={<VerificarCertificado />} />
+              <Route path="/verificar/:code" element={<VerificarCertificado />} />
               <Route path="/login" element={<Login />} />
               <Route path="/registro" element={<Register />} />
               <Route path="/productos" element={<ProductList />} />

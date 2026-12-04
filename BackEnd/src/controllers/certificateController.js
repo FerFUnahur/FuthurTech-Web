@@ -67,6 +67,29 @@ exports.downloadPDF = async (req, res) => {
 
   doc.moveDown(0.5);
   doc.text(`Emitido el: ${new Date(cert.createdAt).toLocaleDateString('es-AR')}`, { align: 'center' });
-
+  const sitio = (process.env.PUBLIC_URL || 'http://localhost:5173').replace(/\/$/, '');
+  doc.moveDown(0.5);
+  doc.text(`Verificalo en ${sitio}/verificar/${cert.code}`, { align: 'center' });
   doc.end();
+};
+
+exports.verify = async (req, res) => {
+  const code = String(req.params.code || '').trim().toUpperCase();
+  if (!/^[A-Z0-9-]{4,40}$/.test(code)) {
+    return res.status(400).json({ error: 'Código inválido' });
+  }
+  const cert = await Certificate.findOne({
+    where: { code },
+    include: [
+      { model: User, attributes: ['name'] },
+      { model: Course, attributes: ['title'] },
+    ],
+  });
+  if (!cert) return res.status(404).json({ error: 'No existe un certificado con ese código' });
+  res.json({
+    code: cert.code,
+    name: cert.User?.name ?? '',
+    course: cert.Course?.title ?? '',
+    issuedAt: cert.createdAt,
+  });
 };
