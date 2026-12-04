@@ -1,0 +1,29 @@
+export const PROVINCIAS = [
+  'Buenos Aires', 'CABA', 'Catamarca', 'Chaco', 'Chubut', 'Córdoba', 'Corrientes',
+  'Entre Ríos', 'Formosa', 'Jujuy', 'La Pampa', 'La Rioja', 'Mendoza', 'Misiones',
+  'Neuquén', 'Río Negro', 'Salta', 'San Juan', 'San Luis', 'Santa Cruz', 'Santa Fe',
+  'Santiago del Estero', 'Tierra del Fuego', 'Tucumán',
+]
+
+export const ESTADOS_PEDIDO = {
+  pendiente: { texto: 'Pendiente de pago', color: 'warning' },
+  pagado: { texto: 'Pagado', color: 'info' },
+  enviado: { texto: 'Enviado', color: 'primary' },
+  entregado: { texto: 'Entregado', color: 'success' },
+  cancelado: { texto: 'Cancelado', color: 'secondary' },
+  revision: { texto: 'En revisión', color: 'danger' },
+}
+
+const CLAVE_PEDIDO = 'pedidoEnCurso'
+
+export function guardarPedidoEnCurso(pedido) {
+  try { localStorage.setItem(CLAVE_PEDIDO, JSON.stringify(pedido)) } catch { /* sin almacenamiento */ }
+}
+
+export function leerPedidoEnCurso() {
+  try { return JSON.parse(localStorage.getItem(CLAVE_PEDIDO)) || null } catch { return null }
+}
+
+export function borrarPedidoEnCurso() {
+  try { localStorage.removeItem(CLAVE_PEDIDO) } catch { /* sin almacenamiento */ }
+}

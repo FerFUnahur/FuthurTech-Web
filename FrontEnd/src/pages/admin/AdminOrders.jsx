@@ -1,22 +1,28 @@
 import { useState, useEffect } from 'react'
-import { Table, Button, Badge, Spinner } from 'react-bootstrap'
+import { Table, Button, Badge, Spinner, Form, Modal } from 'react-bootstrap'
 import api from '../../services/api'
 import TablePagination from '../../components/TablePagination'
 import { useToast } from '../../context/ToastContext'
+import { ESTADOS_PEDIDO } from '../../utils/pedidos'
 
 const ROWS_PER_PAGE = 10
 
-const statusColors = {
-  pendiente: 'warning',
-  pagado: 'info',
-  enviado: 'primary',
-  entregado: 'success',
+function Dato({ etiqueta, valor }) {
+  if (!valor) return null
+  return (
+    <div className="d-flex mb-1">
+      <span className="text-muted me-2" style={{ minWidth: 110 }}>{etiqueta}</span>
+      <span className="fw-semibold">{valor}</span>
+    </div>
+  )
 }
 
 function AdminOrders() {
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(1)
+  const [filtro, setFiltro] = useState('')
+  const [detalle, setDetalle] = useState(null)
   const { success, error: toastError } = useToast()
 
   const loadOrders = () => {
@@ -27,71 +33,147 @@ function AdminOrders() {
 
   useEffect(() => { loadOrders() }, [])
 
-  const updateStatus = async (id, status) => {
+  const updateStatus = async (order, status) => {
+    if (status === order.status) return
+    const texto = ESTADOS_PEDIDO[status]?.texto || status
+    if (!confirm(`¿Cambiar el pedido #${order.id} a "${texto}"?`)) return
     try {
-      await api.put(`/orders/${id}/status`, { status })
+      await api.put(`/orders/${order.id}/status`, { status })
       success('Estado actualizado correctamente')
       loadOrders()
-    } catch {
-      toastError('Error al actualizar el estado')
+    } catch (err) {
+      toastError(err.response?.data?.error || 'Error al actualizar el estado')
     }
   }
+
+  const filtrados = filtro ? orders.filter(o => o.status === filtro) : orders
 
   if (loading) return <div className="text-center py-5"><Spinner animation="border" /></div>
 
   return (
     <div>
-      <h4 className="fw-bold mb-4"><i className="bi bi-cart me-2"></i>Gestionar Pedidos</h4>
-      {orders.length === 0 ? (
-        <p className="text-muted">No hay pedidos registrados.</p>
+      <div className="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h4 className="fw-bold mb-0"><i className="bi bi-cart me-2"></i>Gestionar Pedidos</h4>
+        <Form.Select style={{ maxWidth: 220 }} value={filtro} onChange={e => { setFiltro(e.target.value); setPage(1) }}>
+          <option value="">Todos los estados</option>
+          {Object.entries(ESTADOS_PEDIDO).map(([valor, e]) => <option key={valor} value={valor}>{e.texto}</option>)}
+        </Form.Select>
+      </div>
+
+      {filtrados.length === 0 ? (
+        <p className="text-muted">No hay pedidos para mostrar.</p>
       ) : (
       <>
-        <Table responsive striped hover>
+        <Table responsive striped hover className="align-middle">
           <thead className="table-dark">
             <tr>
               <th>ID</th>
-              <th>Usuario</th>
+              <th>Cliente</th>
               <th>Items</th>
               <th>Total</th>
+              <th>Entrega</th>
               <th>Estado</th>
               <th>Fecha</th>
-              <th>Acciones</th>
+              <th></th>
             </tr>
           </thead>
           <tbody>
-            {orders.slice((page - 1) * ROWS_PER_PAGE, page * ROWS_PER_PAGE).map(o => (
-              <tr key={o.id}>
-                <td>#{o.id}</td>
-                <td>{o.userId}</td>
-                <td>
-                  {o.OrderItems?.map(item => (
-                    <div key={item.id} className="small">{item.Product?.name} x{item.quantity}</div>
-                  ))}
-                </td>
-                <td className="fw-bold">${o.total.toLocaleString('es-AR')}</td>
-                <td><Badge bg={statusColors[o.status] || 'secondary'}>{o.status}</Badge></td>
-                <td className="small">{new Date(o.createdAt).toLocaleDateString('es-AR')}</td>
-                <td>
-                  <div className="d-flex gap-1">
-                    {['pendiente', 'pagado', 'enviado', 'entregado'].map(s => (
-                      <Button key={s} size="sm" variant={o.status === s ? 'primary' : 'outline-secondary'}
-                        onClick={() => updateStatus(o.id, s)} disabled={o.status === s} style={{ fontSize: '0.7rem', padding: '2px 6px' }}>
-                        {s}
-                      </Button>
+            {filtrados.slice((page - 1) * ROWS_PER_PAGE, page * ROWS_PER_PAGE).map(o => {
+              const estado = ESTADOS_PEDIDO[o.status] || { texto: o.status, color: 'secondary' }
+              return (
+                <tr key={o.id}>
+                  <td>#{o.id}</td>
+                  <td>
+                    <div className="fw-semibold">{o.User?.name || `Usuario ${o.userId}`}</div>
+                    <div className="small text-muted">{o.User?.email}</div>
+                  </td>
+                  <td>
+                    {o.OrderItems?.map(item => (
+                      <div key={item.id} className="small">{item.Product?.name} x{item.quantity}</div>
                     ))}
-                  </div>
-                </td>
-              </tr>
-            ))}
+                  </td>
+                  <td className="fw-bold">${Number(o.total).toLocaleString('es-AR')}</td>
+                  <td className="small">
+                    {o.deliveryMethod === 'retiro' ? 'Retiro' : o.deliveryMethod === 'envio' ? `Envío · ${o.city}` : '-'}
+                  </td>
+                  <td>
+                    <Form.Select size="sm" value={o.status} onChange={e => updateStatus(o, e.target.value)}
+                      className={`border-${estado.color}`} style={{ minWidth: 150 }} aria-label={`Estado del pedido ${o.id}`}>
+                      {Object.entries(ESTADOS_PEDIDO).map(([valor, e]) => <option key={valor} value={valor}>{e.texto}</option>)}
+                    </Form.Select>
+                  </td>
+                  <td className="small">{new Date(o.createdAt).toLocaleDateString('es-AR')}</td>
+                  <td>
+                    <Button variant="outline-primary" size="sm" onClick={() => setDetalle(o)} aria-label={`Ver pedido ${o.id}`}>
+                      <i className="bi bi-eye"></i>
+                    </Button>
+                  </td>
+                </tr>
+              )
+            })}
           </tbody>
         </Table>
         <TablePagination
           currentPage={page}
-          totalPages={Math.ceil(orders.length / ROWS_PER_PAGE)}
+          totalPages={Math.ceil(filtrados.length / ROWS_PER_PAGE)}
           onPageChange={setPage}
         />
       </>
       )}
+
+      <Modal show={!!detalle} onHide={() => setDetalle(null)} size="lg">
+        <Modal.Header closeButton>
+          <Modal.Title>Pedido #{detalle?.id}</Modal.Title>
+        </Modal.Header>
+        {detalle && (
+          <Modal.Body>
+            <Badge bg={(ESTADOS_PEDIDO[detalle.status] || {}).color || 'secondary'} className="mb-3">
+              {(ESTADOS_PEDIDO[detalle.status] || {}).texto || detalle.status}
+            </Badge>
+
+            <h6 className="fw-bold">Cliente</h6>
+            <Dato etiqueta="Nombre" valor={detalle.User?.name} />
+            <Dato etiqueta="Email" valor={detalle.User?.email} />
+
+            <h6 className="fw-bold mt-3">Entrega</h6>
+            {detalle.deliveryMethod ? (
+              <>
+                <Dato etiqueta="Modalidad" valor={detalle.deliveryMethod === 'retiro' ? 'Retiro en Hurlingham' : 'Envío a domicilio'} />
+                <Dato etiqueta="Recibe" valor={detalle.recipientName} />
+                <Dato etiqueta="Teléfono" valor={detalle.phone} />
+                <Dato etiqueta="DNI" valor={detalle.dni} />
+                <Dato etiqueta="Dirección" valor={detalle.address} />
+                <Dato etiqueta="Localidad" valor={detalle.city && `${detalle.city}, ${detalle.province} (${detalle.postalCode})`} />
+                <Dato etiqueta="Indicaciones" valor={detalle.notes} />
+              </>
+            ) : (
+              <p className="text-muted small">Este pedido no tiene datos de entrega.</p>
+            )}
+
+            <h6 className="fw-bold mt-3">Productos</h6>
+            <Table size="sm" className="mb-2">
+              <tbody>
+                {detalle.OrderItems?.map(item => (
+                  <tr key={item.id}>
+                    <td>{item.Product?.name}</td>
+                    <td className="text-end">x{item.quantity}</td>
+                    <td className="text-end">${(item.price * item.quantity).toLocaleString('es-AR')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+            <div className="text-end fw-bold fs-5">Total: ${Number(detalle.total).toLocaleString('es-AR')}</div>
+
+            <h6 className="fw-bold mt-3">Pago</h6>
+            <Dato etiqueta="ID de pago" valor={detalle.paymentId} />
+            <Dato etiqueta="Pagado el" valor={detalle.paidAt && new Date(detalle.paidAt).toLocaleString('es-AR')} />
+            <Dato etiqueta="Creado el" valor={new Date(detalle.createdAt).toLocaleString('es-AR')} />
+          </Modal.Body>
+        )}
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => setDetalle(null)}>Cerrar</Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   )
 }

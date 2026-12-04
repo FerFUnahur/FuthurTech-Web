@@ -1,52 +1,121 @@
-import { Link, useNavigate } from 'react-router-dom'
-import { Container, Button, Table, Form } from 'react-bootstrap'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Container, Button, Table, Form, Card, Row, Col, Alert } from 'react-bootstrap'
 import { useAuth } from '../../context/AuthContext'
 import { useCart } from '../../context/CartContext'
 import { useToast } from '../../context/ToastContext'
 import api from '../../services/api'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { PROVINCIAS, guardarPedidoEnCurso, leerPedidoEnCurso, borrarPedidoEnCurso } from '../../utils/pedidos'
+
+const ENVIO_VACIO = {
+  deliveryMethod: 'envio', recipientName: '', phone: '', dni: '',
+  address: '', city: '', province: '', postalCode: '', notes: '',
+}
+function validarEnvio(e) {
+  if (e.recipientName.trim().length < 3) return 'Ingresá el nombre y apellido de quien recibe'
+  if (!/^\+?\d{8,15}$/.test(e.phone.replace(/[^\d+]/g, ''))) return 'Ingresá un teléfono válido, con código de área'
+  if (!/^\d{7,8}$/.test(e.dni.replace(/\D/g, ''))) return 'Ingresá un DNI válido (7 u 8 números)'
+  if (e.deliveryMethod === 'envio') {
+    if (e.address.trim().length < 5) return 'Ingresá la dirección completa (calle, número, piso)'
+    if (e.city.trim().length < 2) return 'Ingresá la localidad'
+    if (!e.province) return 'Elegí una provincia'
+    if (!/^[A-Z]?\d{4}[A-Z]{0,3}$/.test(e.postalCode.toUpperCase().replace(/\s/g, ''))) return 'Ingresá un código postal válido (ej: 1686)'
+  }
+  return ''
+}
 
 function Cart() {
   const { user } = useAuth()
   const { items, updateQuantity, removeItem, clearCart, total, count } = useCart()
   const { success, error: toastError, warning } = useToast()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [ordering, setOrdering] = useState(false)
-  const [orderSuccess, setOrderSuccess] = useState(false)
+  const [orderSuccess, setOrderSuccess] = useState(null) // número de pedido
+  const [envio, setEnvio] = useState({ ...ENVIO_VACIO, recipientName: user?.name || '' })
+  const [errorEnvio, setErrorEnvio] = useState('')
+  const [aviso, setAviso] = useState(null) // { variante, texto, pagoUrl }
 
-    const handleCheckout = async () => {
-      if (!user) { navigate('/login'); return }
-      if (user.role === 'admin') {
-        warning('Los administradores no pueden realizar compras')
+  const cambiar = (campo) => (e) => setEnvio({ ...envio, [campo]: e.target.value })
+
+  useEffect(() => {
+    if (!user) return
+
+    if (searchParams.get('pago') === 'rechazado') {
+      borrarPedidoEnCurso()
+      setAviso({ variante: 'danger', texto: 'El pago no se pudo completar y no se te cobró nada. Tu carrito sigue acá: podés intentarlo de nuevo.' })
+      setSearchParams({}, { replace: true })
+      return
+    }
+
+    const enCurso = leerPedidoEnCurso()
+    if (!enCurso?.id) return
+
+    api.get(`/orders/${enCurso.id}`)
+      .then(({ data }) => {
+        if (['pagado', 'enviado', 'entregado'].includes(data.status)) {
+          borrarPedidoEnCurso()
+          clearCart()
+          setOrderSuccess(data.id)
+        } else if (data.status === 'pendiente') {
+          setAviso({
+            variante: 'warning',
+            texto: `Tenés un pago sin terminar para el pedido #${data.id}.`,
+            pagoUrl: enCurso.paymentUrl,
+          })
+        } else if (data.status === 'revision') {
+          borrarPedidoEnCurso()
+          clearCart()
+          setAviso({ variante: 'info', texto: `Recibimos tu pago del pedido #${data.id} y lo estamos revisando. Te vamos a escribir.` })
+        } else {
+          borrarPedidoEnCurso()
+        }
+      })
+      .catch(() => borrarPedidoEnCurso())
+  }, [user])
+
+  const handleCheckout = async () => {
+    if (!user) { navigate('/login'); return }
+    if (user.role === 'admin') {
+      warning('Los administradores no pueden realizar compras')
+      return
+    }
+    const problema = validarEnvio(envio)
+    setErrorEnvio(problema)
+    if (problema) return
+
+    setOrdering(true)
+    try {
+      const res = await api.post('/orders', {
+        items: items.map(i => ({ productId: i.id, quantity: i.quantity })),
+        shipping: envio,
+      })
+      if (res.data.paymentUrl) {
+        guardarPedidoEnCurso({ id: res.data.id, paymentUrl: res.data.paymentUrl })
+        window.location.href = res.data.paymentUrl
         return
       }
-      setOrdering(true)
-      try {
-        const res = await api.post('/orders', {
-          items: items.map(i => ({ productId: i.id, quantity: i.quantity }))
-        })
-        clearCart()
-        if (res.data.paymentUrl) {
-          window.location.href = res.data.paymentUrl
-          return
-        }
-        setOrderSuccess(true)
-        success('¡Pedido realizado con éxito!')
-      } catch (err) {
-        toastError(err?.response?.data?.error || 'Error al crear el pedido')
-      } finally {
-        setOrdering(false)
-      }
+      clearCart()
+      setOrderSuccess(res.data.id)
+      success('¡Pedido realizado con éxito!')
+    } catch (err) {
+      toastError(err?.response?.data?.error || 'Error al crear el pedido', 4000)
+    } finally {
+      setOrdering(false)
     }
+  }
 
   if (orderSuccess) {
     return (
       <Container className="py-5 text-center">
         <div className="py-5">
           <i className="bi bi-check-circle-fill text-verde" style={{ fontSize: '4rem' }}></i>
-          <h3 className="fw-bold mt-3">¡Pedido realizado con éxito!</h3>
-          <p className="text-muted">Te contactaremos para coordinar el envío.</p>
-          <Button as={Link} to="/productos" className="btn-verde">Seguir comprando</Button>
+          <h3 className="fw-bold mt-3">¡Gracias por tu compra!</h3>
+          <p className="text-muted">Recibimos tu pedido #{orderSuccess}. Te vamos a escribir para coordinar la entrega.</p>
+          <div className="d-flex gap-2 justify-content-center">
+            <Button as={Link} to="/dashboard" variant="outline-primary">Ver mis pedidos</Button>
+            <Button as={Link} to="/productos" className="btn-verde">Seguir comprando</Button>
+          </div>
         </div>
       </Container>
     )
@@ -55,6 +124,20 @@ function Cart() {
   return (
     <Container className="py-5">
       <h2 className="section-title">Carrito de Compras {count > 0 && <span className="fs-5 text-muted">({count} items)</span>}</h2>
+
+      {aviso && (
+        <Alert variant={aviso.variante} dismissible onClose={() => setAviso(null)}>
+          {aviso.texto}
+          {aviso.pagoUrl && (
+            <div className="mt-2 d-flex gap-2 flex-wrap">
+              <Button size="sm" variant="warning" href={aviso.pagoUrl}>Continuar con el pago</Button>
+              <Button size="sm" variant="outline-secondary" onClick={() => { borrarPedidoEnCurso(); setAviso(null) }}>
+                Descartar y empezar de nuevo
+              </Button>
+            </div>
+          )}
+        </Alert>
+      )}
 
       {items.length === 0 ? (
         <div className="text-center py-5">
@@ -80,11 +163,11 @@ function Cart() {
                   <td><span className="fw-semibold">{i.name}</span></td>
                   <td>${i.price.toLocaleString('es-AR')}</td>
                   <td style={{ width: 120 }}>
-                    <Form.Control type="number" min={1} value={i.quantity} onChange={e => updateQuantity(i.id, parseInt(e.target.value) || 1)} />
+                    <Form.Control type="number" min={1} max={99} value={i.quantity} onChange={e => updateQuantity(i.id, Math.min(parseInt(e.target.value) || 1, 99))} />
                   </td>
                   <td className="fw-bold">${(i.price * i.quantity).toLocaleString('es-AR')}</td>
                   <td>
-                    <Button variant="outline-danger" size="sm" onClick={() => removeItem(i.id)}>
+                    <Button variant="outline-danger" size="sm" onClick={() => removeItem(i.id)} aria-label={`Quitar ${i.name}`}>
                       <i className="bi bi-trash"></i>
                     </Button>
                   </td>
@@ -92,6 +175,75 @@ function Cart() {
               ))}
             </tbody>
           </Table>
+
+          {user?.role !== 'admin' && (
+            <Card className="border-0 shadow-sm mb-4">
+              <Card.Body className="p-4">
+                <h5 className="fw-bold mb-3"><i className="bi bi-truck me-2 text-verde"></i>Datos de entrega</h5>
+
+                <div className="d-flex gap-4 mb-3 flex-wrap">
+                  <Form.Check type="radio" id="entrega-envio" name="entrega" label="Envío a domicilio"
+                    checked={envio.deliveryMethod === 'envio'} onChange={() => setEnvio({ ...envio, deliveryMethod: 'envio' })} />
+                  <Form.Check type="radio" id="entrega-retiro" name="entrega" label="Retiro en Hurlingham"
+                    checked={envio.deliveryMethod === 'retiro'} onChange={() => setEnvio({ ...envio, deliveryMethod: 'retiro' })} />
+                </div>
+
+                <Row className="g-3">
+                  <Col md={6}>
+                    <Form.Label>Nombre y apellido de quien recibe *</Form.Label>
+                    <Form.Control value={envio.recipientName} onChange={cambiar('recipientName')} maxLength={100} autoComplete="name" />
+                  </Col>
+                  <Col md={3}>
+                    <Form.Label>Teléfono *</Form.Label>
+                    <Form.Control type="tel" value={envio.phone} onChange={cambiar('phone')} placeholder="11 5555-1234" maxLength={20} autoComplete="tel" />
+                  </Col>
+                  <Col md={3}>
+                    <Form.Label>DNI *</Form.Label>
+                    <Form.Control inputMode="numeric" value={envio.dni} onChange={cambiar('dni')} placeholder="Sin puntos" maxLength={10} />
+                  </Col>
+
+                  {envio.deliveryMethod === 'envio' && (
+                    <>
+                      <Col md={6}>
+                        <Form.Label>Dirección *</Form.Label>
+                        <Form.Control value={envio.address} onChange={cambiar('address')} placeholder="Calle, número, piso y depto." maxLength={200} autoComplete="street-address" />
+                      </Col>
+                      <Col md={6}>
+                        <Form.Label>Localidad *</Form.Label>
+                        <Form.Control value={envio.city} onChange={cambiar('city')} maxLength={100} autoComplete="address-level2" />
+                      </Col>
+                      <Col md={6}>
+                        <Form.Label>Provincia *</Form.Label>
+                        <Form.Select value={envio.province} onChange={cambiar('province')}>
+                          <option value="">Elegí una provincia</option>
+                          {PROVINCIAS.map(p => <option key={p} value={p}>{p}</option>)}
+                        </Form.Select>
+                      </Col>
+                      <Col md={6}>
+                        <Form.Label>Código postal *</Form.Label>
+                        <Form.Control value={envio.postalCode} onChange={cambiar('postalCode')} placeholder="1686" maxLength={10} autoComplete="postal-code" />
+                      </Col>
+                    </>
+                  )}
+
+                  <Col xs={12}>
+                    <Form.Label>Indicaciones (opcional)</Form.Label>
+                    <Form.Control as="textarea" rows={2} value={envio.notes} onChange={cambiar('notes')} maxLength={500}
+                      placeholder={envio.deliveryMethod === 'envio' ? 'Ej: tocar timbre B, horario de entrega...' : 'Ej: día y horario en que pensás retirar'} />
+                  </Col>
+                </Row>
+
+                <p className="text-muted small mt-3 mb-0">
+                  <i className="bi bi-info-circle me-1"></i>
+                  {envio.deliveryMethod === 'envio'
+                    ? 'El costo y la fecha de envío se coordinan después de la compra.'
+                    : 'Te vamos a escribir para coordinar el día y horario de retiro.'}
+                </p>
+                {errorEnvio && <Alert variant="danger" className="mt-3 mb-0 py-2">{errorEnvio}</Alert>}
+              </Card.Body>
+            </Card>
+          )}
+
           <div className="d-flex justify-content-between align-items-center border-top pt-3">
             <Button variant="outline-secondary" onClick={clearCart}>Vaciar carrito</Button>
             <div className="text-end">
@@ -102,7 +254,7 @@ function Cart() {
                 </Button>
               ) : (
                 <Button className="btn-verde btn-lg" onClick={handleCheckout} disabled={ordering}>
-                  {ordering ? 'Procesando...' : 'Realizar Pedido'}
+                  {ordering ? 'Procesando...' : 'Ir a pagar'}
                 </Button>
               )}
             </div>

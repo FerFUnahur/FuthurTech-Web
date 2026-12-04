@@ -1,15 +1,17 @@
 const sequelize = require('../config/database');
-const { Order, OrderItem, Product } = require('../models');
+const { Order, OrderItem, Product, User } = require('../models');
 const {
   aplicarResultadoDePago, crearLinkDePago, sincronizarOrden, sipagoConfigurado,
 } = require('../services/sipago.service');
+const { validarEnvio } = require('../utils/envio');
 
 const ORDER_STATUSES = ['pendiente', 'pagado', 'enviado', 'entregado', 'cancelado', 'revision'];
+const DATOS_COMPRADOR = { model: User, attributes: ['id', 'name', 'email'] };
 
 exports.getAll = async (req, res) => {
   const orders = await Order.findAll({
     where: req.user.role === 'admin' ? {} : { userId: req.user.id },
-    include: [{ model: OrderItem, include: [Product] }],
+    include: [{ model: OrderItem, include: [Product] }, DATOS_COMPRADOR],
     order: [['createdAt', 'DESC']],
   });
   res.json(orders);
@@ -17,7 +19,7 @@ exports.getAll = async (req, res) => {
 
 exports.getById = async (req, res) => {
   const order = await Order.findByPk(req.params.id, {
-    include: [{ model: OrderItem, include: [Product] }],
+    include: [{ model: OrderItem, include: [Product] }, DATOS_COMPRADOR],
   });
   if (!order) return res.status(404).json({ error: 'Pedido no encontrado' });
   if (req.user.role !== 'admin' && order.userId !== req.user.id) {
@@ -31,10 +33,13 @@ exports.create = async (req, res) => {
     return res.status(403).json({ error: 'Los administradores no pueden realizar compras' });
   }
 
-  const { items } = req.body ?? {};
+  const { items, shipping } = req.body ?? {};
   if (!Array.isArray(items) || items.length === 0 || items.length > 50) {
     return res.status(400).json({ error: 'El carrito está vacío o no es válido' });
   }
+
+  const envio = validarEnvio(shipping);
+  if (envio.error) return res.status(400).json({ error: envio.error });
 
   const quantities = new Map();
   for (const item of items) {
@@ -60,7 +65,7 @@ exports.create = async (req, res) => {
 
   const order = await sequelize.transaction(async (transaction) => {
     const created = await Order.create(
-      { userId: req.user.id, total: Math.round(total * 100) / 100, status: 'pendiente' },
+      { userId: req.user.id, total: Math.round(total * 100) / 100, status: 'pendiente', ...envio.datos },
       { transaction },
     );
     for (const { product, quantity } of lines) {

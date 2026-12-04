@@ -4,6 +4,7 @@ import { Container, Row, Col, Card, Button, Spinner, Badge } from 'react-bootstr
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import api from '../../services/api'
+import MisPedidos from '../../components/MisPedidos'
 
 function Dashboard() {
   const { user } = useAuth()
@@ -72,6 +73,7 @@ function Dashboard() {
         </Col>
       </Row>
 
+      <MisPedidos />
       <h4 className="fw-bold mb-3">Mis Cursos</h4>
       {loading ? (
         <div className="text-center py-3"><Spinner animation="border" variant="primary" /></div>

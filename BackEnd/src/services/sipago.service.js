@@ -4,8 +4,9 @@ const { literal, Op } = require('sequelize');
 const sequelize = require('../config/database');
 const { Order, OrderItem, Product, User } = require('../models');
 const { queueEmail, sendPendingEmails } = require('./mail.service');
+const { resumenEnvio } = require('../utils/envio');
 
-const MONEDA_PESOS = '032'; // Pesos argentinos (código ISO 4217)
+const MONEDA_PESOS = '032'; // Pesos argentinos
 const ESTADOS_FALLIDOS = ['EXPIRED', 'FAILED', 'FAILED_CHECKOUT'];
 const VENTANA_DE_SINCRONIZACION = 2 * 24 * 60 * 60 * 1000;
 let tokenGuardado = null;
@@ -102,8 +103,7 @@ async function marcarPagado(order, { amountCents, paymentId }) {
     await order.update({ status: 'revision', paymentId });
     console.warn(`Pedido ${order.id}: SiPago cobró ${amountCents} centavos y el pedido es de ${order.total}. Revisar.`);
     await avisarAVentas(
-      `Revisar pago del pedido #${order.id}`,
-      `SiPago cobró un monto distinto al del pedido #${order.id}. No se marcó como pagado.`,
+          `Pedido #${order.id}\nCliente: ${comprador?.name ?? ''} <${comprador?.email ?? ''}>\nPago SiPago: ${paymentId}\n\n${resumenEnvio(order)}\n\n${detalle}\n\nTotal: $${order.total}`
     );
     return;
   }

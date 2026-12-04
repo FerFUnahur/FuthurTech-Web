@@ -12,6 +12,16 @@ const Order = sequelize.define('Order', {
   providerOrderId: { type: DataTypes.STRING, allowNull: true, unique: true },
   paymentId: { type: DataTypes.STRING, allowNull: true },
   paidAt: { type: DataTypes.DATE, allowNull: true },
+
+  deliveryMethod: { type: DataTypes.STRING(10), allowNull: true }, 
+  recipientName: { type: DataTypes.STRING(100), allowNull: true },
+  phone: { type: DataTypes.STRING(20), allowNull: true },
+  dni: { type: DataTypes.STRING(10), allowNull: true },
+  address: { type: DataTypes.STRING(200), allowNull: true },
+  city: { type: DataTypes.STRING(100), allowNull: true },
+  province: { type: DataTypes.STRING(40), allowNull: true },
+  postalCode: { type: DataTypes.STRING(10), allowNull: true },
+  notes: { type: DataTypes.STRING(500), allowNull: true },
 }, { timestamps: true });
 
 module.exports = Order;
