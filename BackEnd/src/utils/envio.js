@@ -9,11 +9,19 @@ const PROVINCIAS = [
 const METODOS = ['envio', 'retiro'];
 const texto = (valor) => String(valor ?? '').trim();
 
+function envioADomicilioHabilitado() {
+  return process.env.ENVIO_A_DOMICILIO === 'true';
+}
+
 function validarEnvio(envio) {
   if (!envio || typeof envio !== 'object') return { error: 'Faltan los datos de entrega' };
 
   const deliveryMethod = texto(envio.deliveryMethod);
   if (!METODOS.includes(deliveryMethod)) return { error: 'Elegí cómo querés recibir el pedido' };
+
+  if (deliveryMethod === 'envio' && !envioADomicilioHabilitado()) {
+    return { error: 'Por ahora no hacemos envíos: el pedido se retira en Hurlingham' };
+  }
 
   const recipientName = texto(envio.recipientName);
   if (recipientName.length < 3 || recipientName.length > 100) {
@@ -70,4 +78,4 @@ function resumenEnvio(order) {
   return lineas.join('\n');
 }
 
-module.exports = { PROVINCIAS, validarEnvio, resumenEnvio };
+module.exports = { PROVINCIAS, envioADomicilioHabilitado, validarEnvio, resumenEnvio };

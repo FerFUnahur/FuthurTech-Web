@@ -4,7 +4,7 @@ const {
   aplicarResultadoDePago, confirmarPago, crearLinkDePago, sincronizarOrden, sipagoConfigurado,
 } = require('../services/sipago.service');
 const { avisarPedidoPorTransferencia } = require('../services/transferencia.service');
-const { validarEnvio } = require('../utils/envio');
+const { envioADomicilioHabilitado, validarEnvio } = require('../utils/envio');
 const {
   METODOS_PAGO, calcularDescuento, cuotasSinInteres, datosTransferencia, descuentoTransferencia,
 } = require('../config/pagos');
@@ -141,6 +141,7 @@ exports.updateStatus = async (req, res) => {
 
 exports.paymentOptions = async (req, res) => {
   res.json({
+    envioADomicilio: envioADomicilioHabilitado(),
     sipago: sipagoConfigurado(),
     transferencia: Boolean(datosTransferencia()),
     cuotasSinInteres: cuotasSinInteres(),

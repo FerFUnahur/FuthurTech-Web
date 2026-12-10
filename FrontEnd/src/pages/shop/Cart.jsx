@@ -9,7 +9,7 @@ import { PROVINCIAS, guardarPedidoEnCurso, leerPedidoEnCurso, borrarPedidoEnCurs
 import DatosTransferencia from '../../components/DatosTransferencia'
 
 const ENVIO_VACIO = {
-  deliveryMethod: 'envio', recipientName: '', phone: '', dni: '',
+  deliveryMethod: 'retiro', recipientName: '', phone: '', dni: '',
   address: '', city: '', province: '', postalCode: '', notes: '',
 }
 
@@ -37,7 +37,7 @@ function Cart() {
   const [envio, setEnvio] = useState({ ...ENVIO_VACIO, recipientName: user?.name || '' })
   const [errorEnvio, setErrorEnvio] = useState('')
   const [aviso, setAviso] = useState(null) 
-  const [opciones, setOpciones] = useState({ sipago: true, transferencia: false, cuotasSinInteres: 0, descuentoTransferencia: 0 })
+  const [opciones, setOpciones] = useState({ envioADomicilio: false, sipago: true, transferencia: false, cuotasSinInteres: 0, descuentoTransferencia: 0 })
   const [metodoPago, setMetodoPago] = useState('sipago')
   const [pedidoTransferencia, setPedidoTransferencia] = useState(null) 
 
@@ -224,12 +224,18 @@ function Cart() {
               <Card.Body className="p-4">
                 <h5 className="fw-bold mb-3"><i className="bi bi-truck me-2 text-verde"></i>Datos de entrega</h5>
 
-                <div className="d-flex gap-4 mb-3 flex-wrap">
-                  <Form.Check type="radio" id="entrega-envio" name="entrega" label="Envío a domicilio"
-                    checked={envio.deliveryMethod === 'envio'} onChange={() => setEnvio({ ...envio, deliveryMethod: 'envio' })} />
-                  <Form.Check type="radio" id="entrega-retiro" name="entrega" label="Retiro en Hurlingham"
-                    checked={envio.deliveryMethod === 'retiro'} onChange={() => setEnvio({ ...envio, deliveryMethod: 'retiro' })} />
-                </div>
+                {opciones.envioADomicilio ? (
+                  <div className="d-flex gap-4 mb-3 flex-wrap">
+                    <Form.Check type="radio" id="entrega-retiro" name="entrega" label="Retiro en Hurlingham"
+                      checked={envio.deliveryMethod === 'retiro'} onChange={() => setEnvio({ ...envio, deliveryMethod: 'retiro' })} />
+                    <Form.Check type="radio" id="entrega-envio" name="entrega" label="Envío a domicilio"
+                      checked={envio.deliveryMethod === 'envio'} onChange={() => setEnvio({ ...envio, deliveryMethod: 'envio' })} />
+                  </div>
+                ) : (
+                  <Alert variant="info" className="py-2">
+                    <i className="bi bi-shop me-2"></i>Por ahora los pedidos se <strong>retiran en Hurlingham</strong>. No hacemos envíos a domicilio.
+                  </Alert>
+                )}
 
                 <Row className="g-3">
                   <Col md={6}>
