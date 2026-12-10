@@ -5,12 +5,14 @@ import { useCart } from '../../context/CartContext'
 import { useToast } from '../../context/ToastContext'
 import api from '../../services/api'
 import { useState, useEffect } from 'react'
-import { PROVINCIAS, guardarPedidoEnCurso, leerPedidoEnCurso, borrarPedidoEnCurso } from '../../utils/pedidos'
+import { PROVINCIAS, guardarPedidoEnCurso, leerPedidoEnCurso, borrarPedidoEnCurso, pesos } from '../../utils/pedidos'
+import DatosTransferencia from '../../components/DatosTransferencia'
 
 const ENVIO_VACIO = {
   deliveryMethod: 'envio', recipientName: '', phone: '', dni: '',
   address: '', city: '', province: '', postalCode: '', notes: '',
 }
+
 function validarEnvio(e) {
   if (e.recipientName.trim().length < 3) return 'Ingresá el nombre y apellido de quien recibe'
   if (!/^\+?\d{8,15}$/.test(e.phone.replace(/[^\d+]/g, ''))) return 'Ingresá un teléfono válido, con código de área'
@@ -31,10 +33,27 @@ function Cart() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [ordering, setOrdering] = useState(false)
-  const [orderSuccess, setOrderSuccess] = useState(null) // número de pedido
+  const [orderSuccess, setOrderSuccess] = useState(null) 
   const [envio, setEnvio] = useState({ ...ENVIO_VACIO, recipientName: user?.name || '' })
   const [errorEnvio, setErrorEnvio] = useState('')
-  const [aviso, setAviso] = useState(null) // { variante, texto, pagoUrl }
+  const [aviso, setAviso] = useState(null) 
+  const [opciones, setOpciones] = useState({ sipago: true, transferencia: false, cuotasSinInteres: 0, descuentoTransferencia: 0 })
+  const [metodoPago, setMetodoPago] = useState('sipago')
+  const [pedidoTransferencia, setPedidoTransferencia] = useState(null) 
+
+  const totalTransferencia = Math.round(total * (100 - opciones.descuentoTransferencia)) / 100
+  const montoDescuento = metodoPago === 'transferencia' ? Math.round((total - totalTransferencia) * 100) / 100 : 0
+  const totalFinal = Math.round((total - montoDescuento) * 100) / 100
+  const cuotas = opciones.cuotasSinInteres
+
+  useEffect(() => {
+    api.get('/orders/payment-options')
+      .then(({ data }) => {
+        setOpciones(data)
+        if (!data.sipago && data.transferencia) setMetodoPago('transferencia')
+      })
+      .catch(() => { /* se queda con tarjeta */ })
+  }, [])
 
   const cambiar = (campo) => (e) => setEnvio({ ...envio, [campo]: e.target.value })
 
@@ -89,8 +108,15 @@ function Cart() {
       const res = await api.post('/orders', {
         items: items.map(i => ({ productId: i.id, quantity: i.quantity })),
         shipping: envio,
+        paymentMethod: metodoPago,
       })
+      if (res.data.transferencia) {
+        clearCart()
+        setPedidoTransferencia({ id: res.data.id, total: res.data.total, datos: res.data.transferencia })
+        return
+      }
       if (res.data.paymentUrl) {
+        // El carrito se vacía recién cuando el pago se confirma
         guardarPedidoEnCurso({ id: res.data.id, paymentUrl: res.data.paymentUrl })
         window.location.href = res.data.paymentUrl
         return
@@ -103,6 +129,23 @@ function Cart() {
     } finally {
       setOrdering(false)
     }
+  }
+
+  if (pedidoTransferencia) {
+    return (
+      <Container className="py-5" style={{ maxWidth: 640 }}>
+        <div className="text-center mb-4">
+          <i className="bi bi-receipt text-verde" style={{ fontSize: '4rem' }}></i>
+          <h3 className="fw-bold mt-3">¡Recibimos tu pedido #{pedidoTransferencia.id}!</h3>
+          <p className="text-muted">Para confirmarlo, transferí el total a esta cuenta. También te mandamos estos datos por mail.</p>
+        </div>
+        <DatosTransferencia datos={pedidoTransferencia.datos} pedidoId={pedidoTransferencia.id} total={pedidoTransferencia.total} />
+        <div className="d-flex gap-2 justify-content-center mt-4">
+          <Button as={Link} to="/dashboard" variant="outline-primary">Ver mis pedidos</Button>
+          <Button as={Link} to="/productos" className="btn-verde">Seguir comprando</Button>
+        </div>
+      </Container>
+    )
   }
 
   if (orderSuccess) {
@@ -244,17 +287,59 @@ function Cart() {
             </Card>
           )}
 
+          {user?.role !== 'admin' && (
+            <Card className="border-0 shadow-sm mb-4">
+              <Card.Body className="p-4">
+                <h5 className="fw-bold mb-3"><i className="bi bi-credit-card me-2 text-verde"></i>Forma de pago</h5>
+
+                <Form.Check type="radio" id="pago-sipago" name="pago" className="mb-3"
+                  checked={metodoPago === 'sipago'} onChange={() => setMetodoPago('sipago')}
+                  label={
+                    <span>
+                      <span className="fw-semibold">Tarjeta de crédito o débito (SiPago)</span>
+                      <span className="d-block small text-muted">
+                        {pesos(total)}
+                        {cuotas > 1 && <> · o <span className="text-verde fw-semibold">{cuotas} cuotas sin interés de {pesos(total / cuotas)}</span></>}
+                      </span>
+                    </span>
+                  } />
+                {opciones.transferencia && (
+                  <Form.Check type="radio" id="pago-transferencia" name="pago"
+                    checked={metodoPago === 'transferencia'} onChange={() => setMetodoPago('transferencia')}
+                    label={
+                      <span>
+                        <span className="fw-semibold">Transferencia bancaria</span>
+                        {opciones.descuentoTransferencia > 0 && (
+                          <span className="badge bg-success ms-2">{opciones.descuentoTransferencia}% OFF</span>
+                        )}
+                        <span className="d-block small text-muted">{pesos(totalTransferencia)}</span>
+                      </span>
+                    } />
+                )}
+              </Card.Body>
+            </Card>
+          )}
+
           <div className="d-flex justify-content-between align-items-center border-top pt-3">
             <Button variant="outline-secondary" onClick={clearCart}>Vaciar carrito</Button>
             <div className="text-end">
-              <h4 className="fw-bold text-azul">Total: ${total.toLocaleString('es-AR')}</h4>
+              {montoDescuento > 0 && (
+                <>
+                  <div className="text-muted">Subtotal: {pesos(total)}</div>
+                  <div className="text-verde fw-semibold">Descuento por transferencia ({opciones.descuentoTransferencia}%): -{pesos(montoDescuento)}</div>
+                </>
+              )}
+              <h4 className="fw-bold text-azul mb-1">Total: {pesos(totalFinal)}</h4>
+              {metodoPago === 'sipago' && cuotas > 1 && (
+                <div className="small text-muted mb-2">o {cuotas} cuotas sin interés de {pesos(totalFinal / cuotas)}</div>
+              )}
               {user?.role === 'admin' ? (
                 <Button className="btn-lg" disabled style={{ backgroundColor: '#ccc', color: '#666' }}>
                   <i className="bi bi-ban me-2"></i>Admin no puede comprar
                 </Button>
               ) : (
                 <Button className="btn-verde btn-lg" onClick={handleCheckout} disabled={ordering}>
-                  {ordering ? 'Procesando...' : 'Ir a pagar'}
+                  {ordering ? 'Procesando...' : metodoPago === 'transferencia' ? 'Confirmar pedido' : 'Ir a pagar'}
                 </Button>
               )}
             </div>

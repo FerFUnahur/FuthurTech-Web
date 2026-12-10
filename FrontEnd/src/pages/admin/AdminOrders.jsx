@@ -3,7 +3,7 @@ import { Table, Button, Badge, Spinner, Form, Modal } from 'react-bootstrap'
 import api from '../../services/api'
 import TablePagination from '../../components/TablePagination'
 import { useToast } from '../../context/ToastContext'
-import { ESTADOS_PEDIDO } from '../../utils/pedidos'
+import { ESTADOS_PEDIDO, METODOS_PAGO, pesos } from '../../utils/pedidos'
 
 const ROWS_PER_PAGE = 10
 
@@ -36,7 +36,10 @@ function AdminOrders() {
   const updateStatus = async (order, status) => {
     if (status === order.status) return
     const texto = ESTADOS_PEDIDO[status]?.texto || status
-    if (!confirm(`¿Cambiar el pedido #${order.id} a "${texto}"?`)) return
+    const aviso = status === 'pagado' && order.status === 'pendiente'
+      ? '\n\nSe va a descontar el stock y se le va a avisar al cliente por mail.'
+      : ''
+    if (!confirm(`¿Cambiar el pedido #${order.id} a "${texto}"?${aviso}`)) return
     try {
       await api.put(`/orders/${order.id}/status`, { status })
       success('Estado actualizado correctamente')
@@ -92,7 +95,12 @@ function AdminOrders() {
                       <div key={item.id} className="small">{item.Product?.name} x{item.quantity}</div>
                     ))}
                   </td>
-                  <td className="fw-bold">${Number(o.total).toLocaleString('es-AR')}</td>
+                  <td>
+                    <div className="fw-bold">{pesos(o.total)}</div>
+                    <div className="small text-muted">
+                      {METODOS_PAGO[o.paymentMethod] || ''}{Number(o.discount) > 0 ? ` · -${pesos(o.discount)}` : ''}
+                    </div>
+                  </td>
                   <td className="small">
                     {o.deliveryMethod === 'retiro' ? 'Retiro' : o.deliveryMethod === 'envio' ? `Envío · ${o.city}` : '-'}
                   </td>
@@ -162,9 +170,15 @@ function AdminOrders() {
                 ))}
               </tbody>
             </Table>
-            <div className="text-end fw-bold fs-5">Total: ${Number(detalle.total).toLocaleString('es-AR')}</div>
+            {Number(detalle.discount) > 0 && (
+              <div className="text-end text-muted">
+                Subtotal: {pesos(detalle.subtotal)} · Descuento por transferencia: -{pesos(detalle.discount)}
+              </div>
+            )}
+            <div className="text-end fw-bold fs-5">Total: {pesos(detalle.total)}</div>
 
             <h6 className="fw-bold mt-3">Pago</h6>
+            <Dato etiqueta="Forma de pago" valor={METODOS_PAGO[detalle.paymentMethod]} />
             <Dato etiqueta="ID de pago" valor={detalle.paymentId} />
             <Dato etiqueta="Pagado el" valor={detalle.paidAt && new Date(detalle.paidAt).toLocaleString('es-AR')} />
             <Dato etiqueta="Creado el" valor={new Date(detalle.createdAt).toLocaleString('es-AR')} />

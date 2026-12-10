@@ -1,9 +1,13 @@
 const sequelize = require('../config/database');
 const { Order, OrderItem, Product, User } = require('../models');
 const {
-  aplicarResultadoDePago, crearLinkDePago, sincronizarOrden, sipagoConfigurado,
+  aplicarResultadoDePago, confirmarPago, crearLinkDePago, sincronizarOrden, sipagoConfigurado,
 } = require('../services/sipago.service');
+const { avisarPedidoPorTransferencia } = require('../services/transferencia.service');
 const { validarEnvio } = require('../utils/envio');
+const {
+  METODOS_PAGO, calcularDescuento, cuotasSinInteres, datosTransferencia, descuentoTransferencia,
+} = require('../config/pagos');
 
 const ORDER_STATUSES = ['pendiente', 'pagado', 'enviado', 'entregado', 'cancelado', 'revision'];
 const DATOS_COMPRADOR = { model: User, attributes: ['id', 'name', 'email'] };
@@ -34,6 +38,13 @@ exports.create = async (req, res) => {
   }
 
   const { items, shipping } = req.body ?? {};
+  const paymentMethod = req.body?.paymentMethod ?? 'sipago';
+  if (!METODOS_PAGO.includes(paymentMethod)) {
+    return res.status(400).json({ error: 'Elegí una forma de pago' });
+  }
+  if (paymentMethod === 'transferencia' && !datosTransferencia()) {
+    return res.status(400).json({ error: 'El pago por transferencia no está disponible' });
+  }
   if (!Array.isArray(items) || items.length === 0 || items.length > 50) {
     return res.status(400).json({ error: 'El carrito está vacío o no es válido' });
   }
@@ -52,20 +63,32 @@ exports.create = async (req, res) => {
   }
 
   const lines = [];
-  let total = 0;
+  let subtotal = 0;
   for (const [productId, quantity] of quantities) {
     const product = await Product.findByPk(productId);
     if (!product) return res.status(404).json({ error: `Producto ${productId} no encontrado` });
     if (product.stock < quantity) {
       return res.status(409).json({ error: `No hay stock suficiente de ${product.name}` });
     }
-    total += product.price * quantity;
+    subtotal += product.price * quantity;
     lines.push({ product, quantity });
   }
+  subtotal = Math.round(subtotal * 100) / 100;
+
+  const discount = calcularDescuento(subtotal, paymentMethod);
+  const total = Math.round((subtotal - discount) * 100) / 100;
 
   const order = await sequelize.transaction(async (transaction) => {
     const created = await Order.create(
-      { userId: req.user.id, total: Math.round(total * 100) / 100, status: 'pendiente', ...envio.datos },
+      {
+        userId: req.user.id,
+        status: 'pendiente',
+        paymentMethod,
+        subtotal,
+        discount,
+        total,
+        ...envio.datos,
+      },
       { transaction },
     );
     for (const { product, quantity } of lines) {
@@ -78,7 +101,13 @@ exports.create = async (req, res) => {
   });
 
   let paymentUrl = null;
-  if (sipagoConfigurado()) {
+  let transferencia = null;
+  if (paymentMethod === 'transferencia') {
+    transferencia = datosTransferencia();
+    await avisarPedidoPorTransferencia(order).catch((error) => {
+      console.error(`Pedido ${order.id}: no se pudieron preparar los mails de transferencia: ${error.message}`);
+    });
+  } else if (sipagoConfigurado()) {
     try {
       paymentUrl = await crearLinkDePago(order, lines);
     } catch (error) {
@@ -91,17 +120,46 @@ exports.create = async (req, res) => {
   const result = await Order.findByPk(order.id, {
     include: [{ model: OrderItem, include: [Product] }],
   });
-  res.status(201).json({ ...result.toJSON(), paymentUrl });
+  res.status(201).json({ ...result.toJSON(), paymentUrl, transferencia });
 };
 
 exports.updateStatus = async (req, res) => {
   const order = await Order.findByPk(req.params.id);
   if (!order) return res.status(404).json({ error: 'Pedido no encontrado' });
-  if (!ORDER_STATUSES.includes(req.body?.status)) {
+  const status = req.body?.status;
+  if (!ORDER_STATUSES.includes(status)) {
     return res.status(400).json({ error: 'Estado inválido' });
   }
-  await order.update({ status: req.body.status });
+
+  if (status === 'pagado' && order.status === 'pendiente') {
+    return res.json(await confirmarPago(order));
+  }
+
+  await order.update({ status });
   res.json(order);
+};
+
+exports.paymentOptions = async (req, res) => {
+  res.json({
+    sipago: sipagoConfigurado(),
+    transferencia: Boolean(datosTransferencia()),
+    cuotasSinInteres: cuotasSinInteres(),
+    descuentoTransferencia: descuentoTransferencia(),
+  });
+};
+
+// Datos para transferir de un pedido propio que todavía no se pagó
+exports.transferInfo = async (req, res) => {
+  const order = await Order.findByPk(req.params.id);
+  if (!order) return res.status(404).json({ error: 'Pedido no encontrado' });
+  if (req.user.role !== 'admin' && order.userId !== req.user.id) {
+    return res.status(403).json({ error: 'No autorizado' });
+  }
+  const datos = datosTransferencia();
+  if (order.paymentMethod !== 'transferencia' || !datos) {
+    return res.status(409).json({ error: 'Este pedido no se paga por transferencia' });
+  }
+  res.json({ orderId: order.id, total: order.total, status: order.status, ...datos });
 };
 
 exports.syncStatus = async (req, res) => {

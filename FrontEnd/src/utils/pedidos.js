@@ -27,3 +27,15 @@ export function leerPedidoEnCurso() {
 export function borrarPedidoEnCurso() {
   try { localStorage.removeItem(CLAVE_PEDIDO) } catch { /* sin almacenamiento */ }
 }
+
+
+export const METODOS_PAGO = {
+  sipago: 'Tarjeta (SiPago)',
+  transferencia: 'Transferencia',
+}
+
+export function pesos(valor) {
+  const numero = Number(valor) || 0
+  const conCentavos = Math.round(numero * 100) % 100 !== 0
+  return `$${numero.toLocaleString('es-AR', { minimumFractionDigits: conCentavos ? 2 : 0, maximumFractionDigits: 2 })}`
+}

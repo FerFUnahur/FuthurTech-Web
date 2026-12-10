@@ -6,6 +6,7 @@ const sequelize = require('../src/config/database');
 const { Order } = require('../src/models');
 
 const COLUMNAS = {
+  // Datos de entrega
   deliveryMethod: { type: DataTypes.STRING(10), allowNull: true },
   recipientName: { type: DataTypes.STRING(100), allowNull: true },
   phone: { type: DataTypes.STRING(20), allowNull: true },
@@ -15,6 +16,11 @@ const COLUMNAS = {
   province: { type: DataTypes.STRING(40), allowNull: true },
   postalCode: { type: DataTypes.STRING(10), allowNull: true },
   notes: { type: DataTypes.STRING(500), allowNull: true },
+  // Forma de pago y descuento
+  paymentMethod: { type: DataTypes.STRING(15), allowNull: true, defaultValue: 'sipago' },
+  subtotal: { type: DataTypes.FLOAT, allowNull: true },
+  discount: { type: DataTypes.FLOAT, allowNull: true, defaultValue: 0 },
+  discountCode: { type: DataTypes.STRING(30), allowNull: true },
 };
 
 async function main() {

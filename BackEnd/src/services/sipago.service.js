@@ -5,8 +5,9 @@ const sequelize = require('../config/database');
 const { Order, OrderItem, Product, User } = require('../models');
 const { queueEmail, sendPendingEmails } = require('./mail.service');
 const { resumenEnvio } = require('../utils/envio');
+const { pesos } = require('../utils/formato');
 
-const MONEDA_PESOS = '032'; // Pesos argentinos
+const MONEDA_PESOS = '032'; 
 const ESTADOS_FALLIDOS = ['EXPIRED', 'FAILED', 'FAILED_CHECKOUT'];
 const VENTANA_DE_SINCRONIZACION = 2 * 24 * 60 * 60 * 1000;
 let tokenGuardado = null;
@@ -61,13 +62,21 @@ async function llamarSipago(path, options = {}) {
 
 async function crearLinkDePago(order, items) {
   const sitio = urlPublica();
-  const attributes = {
-    currency: MONEDA_PESOS,
-    items: items.map(({ product, quantity }) => ({
+  const lineas = Number(order.discount) > 0
+    ? [{
+      name: `Pedido #${order.id} FuthurTech`,
+      unitPrice: { currency: MONEDA_PESOS, amount: pesosACentavos(order.total) },
+      quantity: 1,
+    }]
+    : items.map(({ product, quantity }) => ({
       name: product.name,
       unitPrice: { currency: MONEDA_PESOS, amount: pesosACentavos(product.price) },
       quantity,
-    })),
+    }));
+
+  const attributes = {
+    currency: MONEDA_PESOS,
+    items: lineas,
     webhookUrl: `${sitio}/api/webhooks/sipago?token=${encodeURIComponent(process.env.SIPAGO_WEBHOOK_TOKEN)}`,
   };
   if (sitio.startsWith('https://')) {
@@ -87,7 +96,7 @@ async function crearLinkDePago(order, items) {
 
   await order.update({ providerOrderId });
   return url;
-  }
+}
 
 function tokenDeAvisoValido(token) {
   const secret = process.env.SIPAGO_WEBHOOK_TOKEN;
@@ -96,15 +105,33 @@ function tokenDeAvisoValido(token) {
   return crypto.timingSafeEqual(hash(token), hash(secret));
 }
 
+function detalleDelPedido(order, items) {
+  const lineas = items
+    .map((item) => `- ${item.Product?.name ?? `Producto ${item.productId}`} x${item.quantity}: ${pesos(item.price * item.quantity)}`)
+    .join('\n');
+  const totales = Number(order.discount) > 0
+    ? `Subtotal: ${pesos(order.subtotal)}\nDescuento por transferencia: -${pesos(order.discount)}\nTotal: ${pesos(order.total)}`
+    : `Total: ${pesos(order.total)}`;
+  return `${lineas}\n\n${totales}`;
+}
+
+function textoFormaDePago(order, paymentId) {
+  if (order.paymentMethod === 'transferencia') return 'Transferencia bancaria';
+  if (paymentId === 'manual') return 'Marcado como pagado a mano';
+  return `SiPago (${paymentId ?? 'sin ID'})`;
+}
+
 async function marcarPagado(order, { amountCents, paymentId }) {
   if (order.status !== 'pendiente') return;
 
   if (amountCents !== pesosACentavos(order.total)) {
     await order.update({ status: 'revision', paymentId });
-    console.warn(`Pedido ${order.id}: SiPago cobró ${amountCents} centavos y el pedido es de ${order.total}. Revisar.`);
+    console.warn(`Pedido ${order.id}: se cobraron ${amountCents} centavos y el pedido es de ${order.total}. Revisar.`);
     await avisarAVentas(
-          `Pedido #${order.id}\nCliente: ${comprador?.name ?? ''} <${comprador?.email ?? ''}>\nPago SiPago: ${paymentId}\n\n${resumenEnvio(order)}\n\n${detalle}\n\nTotal: $${order.total}`
+      `Revisar pago del pedido #${order.id}`,
+      `Se cobró un monto distinto al del pedido #${order.id}, así que no se marcó como pagado.\n\nCobrado: ${pesos(amountCents / 100)}\nTotal del pedido: ${pesos(order.total)}\nPago: ${paymentId ?? 'sin ID'}`,
     );
+    sendPendingEmails().catch(console.error);
     return;
   }
 
@@ -125,26 +152,30 @@ async function marcarPagado(order, { amountCents, paymentId }) {
       if (updated === 0) faltantes.push(item.Product?.name ?? `producto ${item.productId}`);
     }
 
-    const detalle = items
-      .map((item) => `- ${item.Product?.name ?? `Producto ${item.productId}`} x${item.quantity}: $${item.price * item.quantity}`)
-      .join('\n');
+    const detalle = detalleDelPedido(order, items);
     const comprador = await User.findByPk(order.userId, { transaction });
     if (comprador) {
       await queueEmail({
         to: comprador.email,
         replyTo: process.env.CONTACT_TO || null,
         subject: `Recibimos tu pago - Pedido #${order.id}`,
-        body: `¡Hola ${comprador.name}!\n\nRecibimos el pago de tu pedido #${order.id}:\n\n${detalle}\n\nTotal: $${order.total}\n\nTe vamos a escribir para coordinar el envío.\n\nFuthurTech`,
+        body: `¡Hola ${comprador.name}!\n\nRecibimos el pago de tu pedido #${order.id}.\n\n${detalle}\n\nTe vamos a escribir para coordinar la entrega.\n\n${urlPublica()}/dashboard\n\nFuthurTech`,
       }, { transaction });
     }
     await avisarAVentas(
       `${faltantes.length ? 'SIN STOCK - ' : ''}Nueva venta: pedido #${order.id}`,
-      `Pedido #${order.id}\nCliente: ${comprador?.name ?? ''} <${comprador?.email ?? ''}>\nPago SiPago: ${paymentId}\n\n${detalle}\n\nTotal: $${order.total}`
+      `Pedido: #${order.id}\nCliente: ${comprador?.name ?? ''} <${comprador?.email ?? ''}>\nPago: ${textoFormaDePago(order, paymentId)}\n\n${resumenEnvio(order)}\n\n${detalle}`
         + (faltantes.length ? `\n\nSe vendió sin stock registrado de: ${faltantes.join(', ')}` : ''),
       { transaction },
     );
   });
   sendPendingEmails().catch(console.error);
+}
+
+async function confirmarPago(order) {
+  const paymentId = order.paymentMethod === 'transferencia' ? 'transferencia' : 'manual';
+  await marcarPagado(order, { amountCents: pesosACentavos(order.total), paymentId });
+  return order.reload();
 }
 
 async function avisarAVentas(subject, body, options) {
@@ -207,7 +238,6 @@ async function aplicarResultadoDePago(order, { status, amountCents, paymentId })
   return order.reload();
 }
 
-// El estado siempre se confirma consultando a SiPago: el aviso no viene firmado.
 async function sincronizarOrden(order) {
   const { data } = await llamarSipago(`/api/v2/orders/${encodeURIComponent(order.providerOrderId)}`);
   const attributes = data.attributes;
@@ -218,7 +248,6 @@ async function sincronizarOrden(order) {
   });
 }
 
-// Respaldo del aviso de SiPago: consulta los pedidos que siguen pendientes.
 async function sincronizarOrdenesPendientes() {
   if (!sipagoConfigurado()) return;
   const orders = await Order.findAll({
@@ -240,6 +269,7 @@ async function sincronizarOrdenesPendientes() {
 
 module.exports = {
   aplicarResultadoDePago,
+  confirmarPago,
   crearLinkDePago,
   sincronizarOrden,
   sincronizarOrdenesPendientes,

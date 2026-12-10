@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Alert, Badge, Card, Spinner, Table } from 'react-bootstrap'
+import { Alert, Badge, Button, Card, Modal, Spinner, Table } from 'react-bootstrap'
 import api from '../services/api'
 import { useCart } from '../context/CartContext'
-import { ESTADOS_PEDIDO, borrarPedidoEnCurso } from '../utils/pedidos'
+import { ESTADOS_PEDIDO, METODOS_PAGO, borrarPedidoEnCurso } from '../utils/pedidos'
+import DatosTransferencia from './DatosTransferencia'
 
 function MisPedidos() {
   const [pedidos, setPedidos] = useState([])
@@ -11,6 +12,13 @@ function MisPedidos() {
   const [aviso, setAviso] = useState('')
   const [searchParams, setSearchParams] = useSearchParams()
   const { clearCart } = useCart()
+  const [transferencia, setTransferencia] = useState(null) 
+
+  const verDatosTransferencia = (pedido) => {
+    api.get(`/orders/${pedido.id}/transfer-info`)
+      .then(res => setTransferencia(res.data))
+      .catch(() => setTransferencia(null))
+  }
 
   useEffect(() => {
     const pedido = searchParams.get('pedido')
@@ -63,7 +71,15 @@ function MisPedidos() {
                       {p.OrderItems?.map(item => <div key={item.id}>{item.Product?.name} x{item.quantity}</div>)}
                     </td>
                     <td className="fw-bold">${Number(p.total).toLocaleString('es-AR')}</td>
-                    <td><Badge bg={estado.color} text={estado.color === 'warning' ? 'dark' : undefined}>{estado.texto}</Badge></td>
+                    <td>
+                      <Badge bg={estado.color} text={estado.color === 'warning' ? 'dark' : undefined}>{estado.texto}</Badge>
+                      <div className="small text-muted mt-1">{METODOS_PAGO[p.paymentMethod] || ''}</div>
+                      {p.paymentMethod === 'transferencia' && p.status === 'pendiente' && (
+                        <Button size="sm" variant="link" className="p-0" onClick={() => verDatosTransferencia(p)}>
+                          Ver datos para transferir
+                        </Button>
+                      )}
+                    </td>
                   </tr>
                 )
               })}
@@ -71,6 +87,13 @@ function MisPedidos() {
           </Table>
         </Card>
       )}
+
+      <Modal show={!!transferencia} onHide={() => setTransferencia(null)}>
+        <Modal.Header closeButton><Modal.Title>Pedido #{transferencia?.orderId}</Modal.Title></Modal.Header>
+        <Modal.Body>
+          {transferencia && <DatosTransferencia datos={transferencia} pedidoId={transferencia.orderId} total={transferencia.total} />}
+        </Modal.Body>
+      </Modal>
     </>
   )
 }

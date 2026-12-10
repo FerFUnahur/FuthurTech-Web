@@ -13,7 +13,13 @@ const Order = sequelize.define('Order', {
   paymentId: { type: DataTypes.STRING, allowNull: true },
   paidAt: { type: DataTypes.DATE, allowNull: true },
 
-  deliveryMethod: { type: DataTypes.STRING(10), allowNull: true }, 
+  // Forma de pago y descuento
+  paymentMethod: { type: DataTypes.STRING(15), allowNull: true, defaultValue: 'sipago' }, 
+  subtotal: { type: DataTypes.FLOAT, allowNull: true },  
+  discount: { type: DataTypes.FLOAT, allowNull: true, defaultValue: 0 },
+  discountCode: { type: DataTypes.STRING(30), allowNull: true }, 
+
+  deliveryMethod: { type: DataTypes.STRING(10), allowNull: true },
   recipientName: { type: DataTypes.STRING(100), allowNull: true },
   phone: { type: DataTypes.STRING(20), allowNull: true },
   dni: { type: DataTypes.STRING(10), allowNull: true },
