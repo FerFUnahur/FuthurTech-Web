@@ -3,3 +3,4 @@ database.sqlite
 *.local
 .DS_Store
 .env
+logs/
