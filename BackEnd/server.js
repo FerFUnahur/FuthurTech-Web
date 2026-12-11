@@ -12,11 +12,13 @@ if (production && resetRequested) {
 const express = require('express');
 const cors = require('cors');
 const sequelize = require('./src/config/database');
+const { seguridadHttp, servirFrontend } = require('./src/config/produccion');
 require('./src/models/index');
 const { sincronizarOrdenesPendientes } = require('./src/services/sipago.service');
 const { sendPendingEmails } = require('./src/services/mail.service');
 
 const app = express();
+seguridadHttp(app);
 const PORT = process.env.PORT || 3001;
 
 app.use(cors(process.env.CORS_ORIGIN ? { origin: process.env.CORS_ORIGIN } : {}));
@@ -37,6 +39,7 @@ app.use('/api/webhooks', require('./src/routes/webhookRoutes'));
 app.use('/api/contact', require('./src/routes/contactRoutes'));
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
+servirFrontend(app);
 
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
