@@ -13,8 +13,7 @@ const ENVIO_VACIO = {
   address: '', city: '', province: '', postalCode: '', notes: '',
 }
 
-function validarEnvio(e) {
-  const FACTURACION_VACIA = {
+const FACTURACION_VACIA = {
   name: '', docType: 'DNI', docNumber: '', taxCondition: 'consumidor_final',
   address: '', city: '', province: '', postalCode: '', email: '',
 }
@@ -42,7 +41,9 @@ function validarFacturacion(f) {
   if (!/^[A-Z]?\d{4}[A-Z]{0,3}$/.test(f.postalCode.toUpperCase().replace(/\s/g, ''))) return 'Ingresá un código postal válido (ej: 1686)'
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) return 'Ingresá un correo válido para enviarte la factura'
   return ''
-  }
+}
+
+function validarEnvio(e) {
   if (e.recipientName.trim().length < 3) return 'Ingresá el nombre y apellido de quien recibe'
   if (!/^\+?\d{8,15}$/.test(e.phone.replace(/[^\d+]/g, ''))) return 'Ingresá un teléfono válido, con código de área'
   if (!/^\d{7,8}$/.test(e.dni.replace(/\D/g, ''))) return 'Ingresá un DNI válido (7 u 8 números)'
@@ -73,7 +74,14 @@ function Cart() {
   const [metodoPago, setMetodoPago] = useState('sipago')
   const [pedidoTransferencia, setPedidoTransferencia] = useState(null) 
 
-  const totalTransferencia = Math.round(total * (100 - opciones.descuentoTransferencia)) / 100
+  const [codigoCupon, setCodigoCupon] = useState('')
+  const [cupon, setCupon] = useState(null) // { codigo, porcentaje }
+  const [errorCupon, setErrorCupon] = useState('')
+  const [validandoCupon, setValidandoCupon] = useState(false)
+
+  // Con transferencia se aplica el mayor: descuento por transferencia o cupón
+  const porcentajeTransferencia = Math.max(opciones.descuentoTransferencia, cupon?.porcentaje || 0)
+  const totalTransferencia = Math.round(total * (100 - porcentajeTransferencia)) / 100
   const montoDescuento = metodoPago === 'transferencia' ? Math.round((total - totalTransferencia) * 100) / 100 : 0
   const totalFinal = Math.round((total - montoDescuento) * 100) / 100
   const cuotas = opciones.cuotasSinInteres
@@ -88,6 +96,29 @@ function Cart() {
   }, [])
 
   const cambiar = (campo) => (e) => setEnvio({ ...envio, [campo]: e.target.value })
+
+  const aplicarCupon = async () => {
+    const codigo = codigoCupon.trim()
+    if (!codigo) return
+    setValidandoCupon(true)
+    setErrorCupon('')
+    try {
+      const { data } = await api.get(`/orders/coupon/${encodeURIComponent(codigo)}`)
+      setCupon(data)
+      setCodigoCupon(data.codigo)
+    } catch {
+      setCupon(null)
+      setErrorCupon('El cupón no es válido')
+    } finally {
+      setValidandoCupon(false)
+    }
+  }
+
+  const quitarCupon = () => {
+    setCupon(null)
+    setCodigoCupon('')
+    setErrorCupon('')
+  }
 
   useEffect(() => {
     if (!user) return
@@ -144,6 +175,7 @@ function Cart() {
         shipping: envio,
         billing: facturacion,
         paymentMethod: metodoPago,
+        ...(metodoPago === 'transferencia' && cupon ? { couponCode: cupon.codigo } : {}),
       })
       if (res.data.transferencia) {
         clearCart()
@@ -408,12 +440,45 @@ function Cart() {
                     label={
                       <span>
                         <span className="fw-semibold">Transferencia bancaria</span>
-                        {opciones.descuentoTransferencia > 0 && (
-                          <span className="badge bg-success ms-2">{opciones.descuentoTransferencia}% OFF</span>
+                        {porcentajeTransferencia > 0 && (
+                          <span className="badge bg-success ms-2">{porcentajeTransferencia}% OFF</span>
                         )}
                         <span className="d-block small text-muted">{pesos(totalTransferencia)}</span>
                       </span>
                     } />
+                )}
+
+                {opciones.transferencia && metodoPago === 'transferencia' && (
+                  <div className="mt-3 ms-4" style={{ maxWidth: 360 }}>
+                    <Form.Label className="small fw-semibold mb-1">¿Tenés un cupón de descuento?</Form.Label>
+                    {cupon ? (
+                      <div className="d-flex align-items-center gap-2">
+                        <span className="badge bg-success fs-6">
+                          <i className="bi bi-tag-fill me-1"></i>{cupon.codigo} · {cupon.porcentaje}% OFF
+                        </span>
+                        <Button variant="link" size="sm" className="p-0" onClick={quitarCupon}>Quitar</Button>
+                      </div>
+                    ) : (
+                      <div className="d-flex gap-2">
+                        <Form.Control size="sm" placeholder="Ingresá el código" value={codigoCupon}
+                          isInvalid={Boolean(errorCupon)}
+                          onChange={(e) => { setCodigoCupon(e.target.value); setErrorCupon('') }}
+                          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); aplicarCupon() } }} />
+                        <Button size="sm" variant="outline-success" onClick={aplicarCupon} disabled={validandoCupon || !codigoCupon.trim()}>
+                          {validandoCupon ? '...' : 'Aplicar'}
+                        </Button>
+                      </div>
+                    )}
+                    {errorCupon && <div className="small text-danger mt-1">{errorCupon}</div>}
+                    {cupon && cupon.porcentaje <= opciones.descuentoTransferencia && (
+                      <div className="small text-muted mt-1">
+                        Ya tenés {opciones.descuentoTransferencia}% OFF por transferencia; los descuentos no se suman.
+                      </div>
+                    )}
+                    {!cupon && (
+                      <div className="small text-muted mt-1">Válido solo pagando por transferencia. No se suma al descuento por transferencia: se aplica el mayor.</div>
+                    )}
+                  </div>
                 )}
               </Card.Body>
             </Card>
@@ -425,7 +490,7 @@ function Cart() {
               {montoDescuento > 0 && (
                 <>
                   <div className="text-muted">Subtotal: {pesos(total)}</div>
-                  <div className="text-verde fw-semibold">Descuento por transferencia ({opciones.descuentoTransferencia}%): -{pesos(montoDescuento)}</div>
+                  <div className="text-verde fw-semibold">{cupon && cupon.porcentaje > opciones.descuentoTransferencia ? `Cupón ${cupon.codigo}` : 'Descuento por transferencia'} ({porcentajeTransferencia}%): -{pesos(montoDescuento)}</div>
                 </>
               )}
               <h4 className="fw-bold text-azul mb-1">Total: {pesos(totalFinal)}</h4>

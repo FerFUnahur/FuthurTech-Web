@@ -3,7 +3,7 @@ const orderController = require('../controllers/orderController');
 const { authenticate, authorize } = require('../middleware/auth');
 
 router.get('/payment-options', orderController.paymentOptions);
-
+router.get('/coupon/:code', orderController.checkCoupon);
 router.get('/', authenticate, orderController.getAll);
 router.get('/:id', authenticate, orderController.getById);
 router.get('/:id/transfer-info', authenticate, orderController.transferInfo);

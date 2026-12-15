@@ -2,6 +2,7 @@
 const PDFDocument = require('pdfkit');
 const { Order, OrderItem, Product } = require('../models');
 const { CONDICIONES_IVA, formatoDocumento } = require('../utils/facturacion');
+const { etiquetaDescuento } = require('../config/pagos');
 
 const COLORES = {
   verde: '#00A859',
@@ -129,7 +130,7 @@ function dibujar(doc, order, items) {
   };
   if (Number(order.discount) > 0) {
     lineaTotal('Subtotal', pesos(order.subtotal), { color: COLORES.gris });
-    lineaTotal('Descuento por transferencia', `-${pesos(order.discount)}`, { color: COLORES.verde });
+    lineaTotal(etiquetaDescuento(order), `-${pesos(order.discount)}`, { color: COLORES.verde });
   }
   y += 4;
   doc.rect(totalX - 10, y - 6, 230, 30).fill(COLORES.fondo);

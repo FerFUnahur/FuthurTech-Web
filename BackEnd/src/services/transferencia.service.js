@@ -1,6 +1,6 @@
 const { OrderItem, Product, User } = require('../models');
 const { queueEmail, sendPendingEmails } = require('./mail.service');
-const { datosTransferencia } = require('../config/pagos');
+const { datosTransferencia, etiquetaDescuento } = require('../config/pagos');
 const { resumenEnvio } = require('../utils/envio');
 const { resumenFacturacion } = require('../utils/facturacion');
 const { pesos } = require('../utils/formato');
@@ -20,7 +20,7 @@ function detalle(order, items) {
     .map((item) => `- ${item.Product?.name ?? `Producto ${item.productId}`} x${item.quantity}: ${pesos(item.price * item.quantity)}`)
     .join('\n');
   const totales = Number(order.discount) > 0
-    ? `Subtotal: ${pesos(order.subtotal)}\nDescuento por transferencia: -${pesos(order.discount)}\nTotal: ${pesos(order.total)}`
+    ? `Subtotal: ${pesos(order.subtotal)}\n${etiquetaDescuento(order)}: -${pesos(order.discount)}\nTotal: ${pesos(order.total)}`
     : `Total: ${pesos(order.total)}`;
   return `${lineas}\n\n${totales}`;
 }

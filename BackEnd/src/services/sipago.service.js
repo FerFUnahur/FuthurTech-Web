@@ -7,7 +7,7 @@ const { queueEmail, sendPendingEmails } = require('./mail.service');
 const { resumenEnvio } = require('../utils/envio');
 const { resumenFacturacion } = require('../utils/facturacion');
 const { pesos } = require('../utils/formato');
-
+const { etiquetaDescuento } = require('../config/pagos');
 const MONEDA_PESOS = '032'; 
 const ESTADOS_FALLIDOS = ['EXPIRED', 'FAILED', 'FAILED_CHECKOUT'];
 const VENTANA_DE_SINCRONIZACION = 2 * 24 * 60 * 60 * 1000;
@@ -111,7 +111,7 @@ function detalleDelPedido(order, items) {
     .map((item) => `- ${item.Product?.name ?? `Producto ${item.productId}`} x${item.quantity}: ${pesos(item.price * item.quantity)}`)
     .join('\n');
   const totales = Number(order.discount) > 0
-    ? `Subtotal: ${pesos(order.subtotal)}\nDescuento por transferencia: -${pesos(order.discount)}\nTotal: ${pesos(order.total)}`
+    ? `Subtotal: ${pesos(order.subtotal)}\n${etiquetaDescuento(order)}: -${pesos(order.discount)}\nTotal: ${pesos(order.total)}`
     : `Total: ${pesos(order.total)}`;
   return `${lineas}\n\n${totales}`;
 }

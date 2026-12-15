@@ -98,7 +98,7 @@ function AdminOrders() {
                   <td>
                     <div className="fw-bold">{pesos(o.total)}</div>
                     <div className="small text-muted">
-                      {METODOS_PAGO[o.paymentMethod] || ''}{Number(o.discount) > 0 ? ` · -${pesos(o.discount)}` : ''}
+                      {METODOS_PAGO[o.paymentMethod] || ''}{Number(o.discount) > 0 ? ` · -${pesos(o.discount)}` : '' }{o.discountCode ? ` (${o.discountCode})` : ''}
                     </div>
                   </td>
                   <td className="small">
@@ -184,7 +184,7 @@ function AdminOrders() {
             </Table>
             {Number(detalle.discount) > 0 && (
               <div className="text-end text-muted">
-                Subtotal: {pesos(detalle.subtotal)} · Descuento por transferencia: -{pesos(detalle.discount)}
+                Subtotal: {pesos(detalle.subtotal)} · {detalle.discountCode ? `Cupón ${detalle.discountCode}` : 'Descuento por transferencia'}: -{pesos(detalle.discount)}
               </div>
             )}
             <div className="text-end fw-bold fs-5">Total: {pesos(detalle.total)}</div>

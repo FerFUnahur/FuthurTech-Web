@@ -8,7 +8,7 @@ const { envioADomicilioHabilitado, validarEnvio } = require('../utils/envio');
 const { validarFacturacion } = require('../utils/facturacion');
 const { generarComprobante } = require('../services/comprobante.service');
 const {
-  METODOS_PAGO, calcularDescuento, cuotasSinInteres, datosTransferencia, descuentoTransferencia,
+  METODOS_PAGO, buscarCupon, calcularDescuento, cuotasSinInteres, datosTransferencia, descuentoTransferencia,
 } = require('../config/pagos');
 
 const ORDER_STATUSES = ['pendiente', 'pagado', 'enviado', 'entregado', 'cancelado', 'revision'];
@@ -35,6 +35,14 @@ exports.getById = async (req, res) => {
 };
 
 exports.create = async (req, res) => {
+  let cupon = null;
+  if (req.body?.couponCode) {
+    if (paymentMethod !== 'transferencia') {
+      return res.status(400).json({ error: 'Los cupones son válidos solo pagando por transferencia' });
+    }
+    cupon = buscarCupon(req.body.couponCode);
+    if (!cupon) return res.status(400).json({ error: 'El cupón no es válido' });
+  }
   if (req.user.role === 'admin') {
     return res.status(403).json({ error: 'Los administradores no pueden realizar compras' });
   }
@@ -80,7 +88,8 @@ exports.create = async (req, res) => {
   }
   subtotal = Math.round(subtotal * 100) / 100;
 
-  const discount = calcularDescuento(subtotal, paymentMethod);
+  const descuento = calcularDescuento(subtotal, paymentMethod, cupon);
+  const discount = descuento.monto;
   const total = Math.round((subtotal - discount) * 100) / 100;
 
   const order = await sequelize.transaction(async (transaction) => {
@@ -91,6 +100,7 @@ exports.create = async (req, res) => {
         paymentMethod,
         subtotal,
         discount,
+        discountCode: descuento.codigo,
         total,
         ...envio.datos,
         ...facturacion.datos
@@ -153,6 +163,13 @@ exports.paymentOptions = async (req, res) => {
     cuotasSinInteres: cuotasSinInteres(),
     descuentoTransferencia: descuentoTransferencia(),
   });
+};
+
+// Valida un cupon desde el carrito
+exports.checkCoupon = async (req, res) => {
+  const cupon = buscarCupon(req.params.code);
+  if (!cupon) return res.status(404).json({ error: 'El cupón no es válido' });
+  res.json(cupon);
 };
 
 // Datos para transferir de un pedido propio que todavía no se pagó

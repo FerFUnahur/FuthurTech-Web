@@ -92,12 +92,6 @@ function Login() {
               <p className="text-center mt-3 text-muted small">
                 ¿No tenés cuenta? <Link to="/registro">Registrate</Link>
               </p>
-              <div className="bg-light p-3 rounded mt-3">
-                <p className="small text-muted mb-1 fw-semibold">Demo:</p>
-                <p className="small text-muted mb-0">Admin: admin@futhurtech.com / 123456</p>
-                <p className="small text-muted mb-0">Instructor: instructor@futhurtech.com / 123456</p>
-                <p className="small text-muted mb-0">Student: student@futhurtech.com / 123456</p>
-              </div>
             </Card.Body>
           </Card>
         </Col>
