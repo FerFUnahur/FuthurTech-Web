@@ -520,7 +520,11 @@
 .toast-modal.bg-warning {
   color: #333;
 }
-
+.logo-navbar {
+  width: 220px;
+  height: auto;
+  display: block;
+}
 @keyframes toastSlideIn {
   from {
     opacity: 0;

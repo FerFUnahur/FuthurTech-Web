@@ -18,7 +18,7 @@ function Navbar() {
     <BSNavbar expand="lg" className="navbar-custom" sticky="top">
       <Container>
         <BSNavbar.Brand as={Link} to="/" className="fw-bold text-white">
-          <i className="bi bi-cpu me-2"></i>FuthurTech
+          <img src="./assets/logo-horizontal-blanco.svg" alt="Futhur Tech S.A." className="logo-navbar" />
         </BSNavbar.Brand>
         <BSNavbar.Toggle aria-controls="main-navbar" />
         <BSNavbar.Collapse id="main-navbar">
