@@ -35,7 +35,6 @@ exports.getById = async (req, res) => {
 };
 
 exports.create = async (req, res) => {
-  let cupon = null;
   if (req.body?.couponCode) {
     if (paymentMethod !== 'transferencia') {
       return res.status(400).json({ error: 'Los cupones son válidos solo pagando por transferencia' });
@@ -55,6 +54,7 @@ exports.create = async (req, res) => {
   if (paymentMethod === 'transferencia' && !datosTransferencia()) {
     return res.status(400).json({ error: 'El pago por transferencia no está disponible' });
   }
+  let cupon = null;
   if (!Array.isArray(items) || items.length === 0 || items.length > 50) {
     return res.status(400).json({ error: 'El carrito está vacío o no es válido' });
   }
