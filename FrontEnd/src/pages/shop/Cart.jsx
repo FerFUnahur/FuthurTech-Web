@@ -7,6 +7,7 @@ import api from '../../services/api'
 import { useState, useEffect } from 'react'
 import { PROVINCIAS, CONDICIONES_IVA, guardarPedidoEnCurso, leerPedidoEnCurso, borrarPedidoEnCurso, pesos } from '../../utils/pedidos'
 import DatosTransferencia from '../../components/DatosTransferencia'
+import AvisoRetiro from '../../components/AvisoRetiro'
 
 const ENVIO_VACIO = {
   deliveryMethod: 'retiro', recipientName: '', phone: '', dni: '',
@@ -162,7 +163,8 @@ function Cart() {
       warning('Los administradores no pueden realizar compras')
       return
     }
-    const problema = validarEnvio(envio)
+    // Sin envíos a domicilio no se piden datos de entrega: se retira en Hurlingham
+    const problema = opciones.envioADomicilio ? validarEnvio(envio) : ''
     setErrorEnvio(problema)
     const problemaFacturacion = validarFacturacion(facturacion)
     setErrorFacturacion(problemaFacturacion)
@@ -172,7 +174,7 @@ function Cart() {
     try {
       const res = await api.post('/orders', {
         items: items.map(i => ({ productId: i.id, quantity: i.quantity })),
-        shipping: envio,
+        shipping: opciones.envioADomicilio ? envio : { deliveryMethod: 'retiro', recipientName: facturacion.name.trim() },
         billing: facturacion,
         paymentMethod: metodoPago,
         ...(metodoPago === 'transferencia' && cupon ? { couponCode: cupon.codigo } : {}),
@@ -207,6 +209,7 @@ function Cart() {
           <p className="text-muted">Para confirmarlo, transferí el total a esta cuenta. También te mandamos estos datos por mail.</p>
         </div>
         <DatosTransferencia datos={pedidoTransferencia.datos} pedidoId={pedidoTransferencia.id} total={pedidoTransferencia.total} />
+        <AvisoRetiro pedidoId={pedidoTransferencia.id} className="mt-4 text-start" />
         <div className="d-flex gap-2 justify-content-center mt-4">
           <Button as={Link} to="/dashboard" variant="outline-primary">Ver mis pedidos</Button>
           <Button as={Link} to="/productos" className="btn-verde">Seguir comprando</Button>
@@ -221,7 +224,8 @@ function Cart() {
         <div className="py-5">
           <i className="bi bi-check-circle-fill text-verde" style={{ fontSize: '4rem' }}></i>
           <h3 className="fw-bold mt-3">¡Gracias por tu compra!</h3>
-          <p className="text-muted">Recibimos tu pedido #{orderSuccess}. Te vamos a escribir para coordinar la entrega.</p>
+          <p className="text-muted">Recibimos tu pedido #{orderSuccess}.</p>
+          <div className="mx-auto my-4 text-start" style={{ maxWidth: 640 }}><AvisoRetiro pedidoId={orderSuccess} /></div>
           <div className="d-flex gap-2 justify-content-center">
             <Button as={Link} to="/dashboard" variant="outline-primary">Ver mis pedidos</Button>
             <Button as={Link} to="/productos" className="btn-verde">Seguir comprando</Button>
@@ -286,7 +290,9 @@ function Cart() {
             </tbody>
           </Table>
 
-          {user?.role !== 'admin' && (
+          {user?.role !== 'admin' && !opciones.envioADomicilio && <AvisoRetiro className="mb-4" />}
+
+          {user?.role !== 'admin' && opciones.envioADomicilio && (
             <Card className="border-0 shadow-sm mb-4">
               <Card.Body className="p-4">
                 <h5 className="fw-bold mb-3"><i className="bi bi-truck me-2 text-verde"></i>Datos de entrega</h5>

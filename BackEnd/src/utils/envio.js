@@ -23,22 +23,28 @@ function validarEnvio(envio) {
     return { error: 'Por ahora no hacemos envíos: el pedido se retira en Hurlingham' };
   }
 
+  // Para retiro, nombre, teléfono y DNI son opcionales (el cliente coordina por WhatsApp)
+  const opcional = deliveryMethod === 'retiro';
+
   const recipientName = texto(envio.recipientName);
-  if (recipientName.length < 3 || recipientName.length > 100) {
+  if ((recipientName || !opcional) && (recipientName.length < 3 || recipientName.length > 100)) {
     return { error: 'Ingresá el nombre y apellido de quien recibe' };
   }
 
   const phone = texto(envio.phone).replace(/[^\d+]/g, '');
-  if (!/^\+?\d{8,15}$/.test(phone)) return { error: 'Ingresá un teléfono válido, con código de área' };
+  if ((phone || !opcional) && !/^\+?\d{8,15}$/.test(phone)) return { error: 'Ingresá un teléfono válido, con código de área' };
 
   const dni = texto(envio.dni).replace(/\D/g, '');
-  if (!/^\d{7,8}$/.test(dni)) return { error: 'Ingresá un DNI válido (7 u 8 números)' };
+  if ((dni || !opcional) && !/^\d{7,8}$/.test(dni)) return { error: 'Ingresá un DNI válido (7 u 8 números)' };
 
   const notes = texto(envio.notes);
   if (notes.length > 500) return { error: 'Las indicaciones son demasiado largas (máximo 500 caracteres)' };
 
   const datos = {
-    deliveryMethod, recipientName, phone, dni,
+    deliveryMethod,
+    recipientName: recipientName || null,
+    phone: phone || null,
+    dni: dni || null,
     notes: notes || null,
     address: null, city: null, province: null, postalCode: null,
   };
@@ -66,10 +72,10 @@ function resumenEnvio(order) {
   if (!order?.deliveryMethod) return 'Entrega: sin datos';
   const lineas = [
     `Entrega: ${order.deliveryMethod === 'retiro' ? 'Retiro en Hurlingham' : 'Envío a domicilio'}`,
-    `Recibe: ${order.recipientName}`,
-    `Teléfono: ${order.phone}`,
-    `DNI: ${order.dni}`,
-  ];
+    order.recipientName && `Recibe: ${order.recipientName}`,
+    order.phone && `Teléfono: ${order.phone}`,
+    order.dni && `DNI: ${order.dni}`,
+  ].filter(Boolean);
   if (order.deliveryMethod === 'envio') {
     lineas.push(`Dirección: ${order.address}`);
     lineas.push(`Localidad: ${order.city}, ${order.province} (${order.postalCode})`);
