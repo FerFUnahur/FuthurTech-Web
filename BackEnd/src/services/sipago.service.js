@@ -5,6 +5,7 @@ const sequelize = require('../config/database');
 const { Order, OrderItem, Product, User } = require('../models');
 const { queueEmail, sendPendingEmails } = require('./mail.service');
 const { resumenEnvio } = require('../utils/envio');
+const { resumenFacturacion } = require('../utils/facturacion');
 const { pesos } = require('../utils/formato');
 
 const MONEDA_PESOS = '032'; 
@@ -154,19 +155,24 @@ async function marcarPagado(order, { amountCents, paymentId }) {
 
     const detalle = detalleDelPedido(order, items);
     const comprador = await User.findByPk(order.userId, { transaction });
-    if (comprador) {
+    const mailComprador = order.billingEmail || comprador?.email;
+    if (mailComprador) {
       await queueEmail({
-        to: comprador.email,
+        to: mailComprador,
         replyTo: process.env.CONTACT_TO || null,
         subject: `Recibimos tu pago - Pedido #${order.id}`,
-        body: `¡Hola ${comprador.name}!\n\nRecibimos el pago de tu pedido #${order.id}.\n\n${detalle}\n\nTe vamos a escribir para coordinar la entrega.\n\n${urlPublica()}/dashboard\n\nFuthurTech`,
+        body: `¡Hola ${comprador?.name ?? order.billingName ?? ''}!\n\nRecibimos el pago de tu pedido #${order.id}. Te adjuntamos el comprobante de compra; la factura te la enviamos por separado.\n\n${detalle}\n\nTe vamos a escribir para coordinar la entrega.\n\n${urlPublica()}/dashboard\n\nFuthurTech`,
+        attachment: 'comprobante',
+        orderId: order.id,
       }, { transaction });
     }
     await avisarAVentas(
       `${faltantes.length ? 'SIN STOCK - ' : ''}Nueva venta: pedido #${order.id}`,
-      `Pedido: #${order.id}\nCliente: ${comprador?.name ?? ''} <${comprador?.email ?? ''}>\nPago: ${textoFormaDePago(order, paymentId)}\n\n${resumenEnvio(order)}\n\n${detalle}`
-        + (faltantes.length ? `\n\nSe vendió sin stock registrado de: ${faltantes.join(', ')}` : ''),
+      `Pedido: #${order.id}\nCliente: ${comprador?.name ?? ''} <${comprador?.email ?? ''}>\nPago: ${textoFormaDePago(order, paymentId)}\n\n${resumenFacturacion(order)}\n\n${resumenEnvio(order)}\n\n${detalle}`
+        + (faltantes.length ? `\n\nSe vendió sin stock registrado de: ${faltantes.join(', ')}` : '')
+        + '\n\nEmitir la factura en ARCA con los datos de facturación y enviarla al cliente.',
       { transaction },
+      { attachment: 'comprobante', orderId: order.id },
     );
   });
   sendPendingEmails().catch(console.error);
@@ -178,9 +184,9 @@ async function confirmarPago(order) {
   return order.reload();
 }
 
-async function avisarAVentas(subject, body, options) {
+async function avisarAVentas(subject, body, options, extra = {}) {
   if (process.env.CONTACT_TO) {
-    await queueEmail({ to: process.env.CONTACT_TO, subject, body }, options);
+    await queueEmail({ to: process.env.CONTACT_TO, subject, body, ...extra }, options);
   }
 }
 

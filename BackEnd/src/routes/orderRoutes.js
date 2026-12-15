@@ -7,6 +7,7 @@ router.get('/payment-options', orderController.paymentOptions);
 router.get('/', authenticate, orderController.getAll);
 router.get('/:id', authenticate, orderController.getById);
 router.get('/:id/transfer-info', authenticate, orderController.transferInfo);
+router.get('/:id/receipt', authenticate, orderController.receipt);
 router.post('/', authenticate, orderController.create);
 router.put('/:id/status', authenticate, authorize('admin'), orderController.updateStatus);
 router.post('/:id/sync', authenticate, authorize('admin'), orderController.syncStatus);

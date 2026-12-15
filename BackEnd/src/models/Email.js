@@ -11,6 +11,8 @@ const Email = sequelize.define('Email', {
   attempts: { type: DataTypes.INTEGER, defaultValue: 0 },
   nextAttemptAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
   sentAt: { type: DataTypes.DATE, allowNull: true },
+  attachment: { type: DataTypes.STRING(20), allowNull: true },
+  orderId: { type: DataTypes.INTEGER, allowNull: true },
 }, { timestamps: true });
 
 module.exports = Email;

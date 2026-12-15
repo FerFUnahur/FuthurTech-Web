@@ -5,6 +5,8 @@ const {
 } = require('../services/sipago.service');
 const { avisarPedidoPorTransferencia } = require('../services/transferencia.service');
 const { envioADomicilioHabilitado, validarEnvio } = require('../utils/envio');
+const { validarFacturacion } = require('../utils/facturacion');
+const { generarComprobante } = require('../services/comprobante.service');
 const {
   METODOS_PAGO, calcularDescuento, cuotasSinInteres, datosTransferencia, descuentoTransferencia,
 } = require('../config/pagos');
@@ -37,7 +39,7 @@ exports.create = async (req, res) => {
     return res.status(403).json({ error: 'Los administradores no pueden realizar compras' });
   }
 
-  const { items, shipping } = req.body ?? {};
+  const { items, shipping, billing } = req.body ?? {};
   const paymentMethod = req.body?.paymentMethod ?? 'sipago';
   if (!METODOS_PAGO.includes(paymentMethod)) {
     return res.status(400).json({ error: 'Elegí una forma de pago' });
@@ -51,6 +53,9 @@ exports.create = async (req, res) => {
 
   const envio = validarEnvio(shipping);
   if (envio.error) return res.status(400).json({ error: envio.error });
+  
+  const facturacion = validarFacturacion(billing);
+  if (facturacion.error) return res.status(400).json({ error: facturacion.error });
 
   const quantities = new Map();
   for (const item of items) {
@@ -88,6 +93,7 @@ exports.create = async (req, res) => {
         discount,
         total,
         ...envio.datos,
+        ...facturacion.datos
       },
       { transaction },
     );
@@ -161,6 +167,21 @@ exports.transferInfo = async (req, res) => {
     return res.status(409).json({ error: 'Este pedido no se paga por transferencia' });
   }
   res.json({ orderId: order.id, total: order.total, status: order.status, ...datos });
+};
+
+exports.receipt = async (req, res) => {
+  const order = await Order.findByPk(req.params.id);
+  if (!order) return res.status(404).json({ error: 'Pedido no encontrado' });
+  if (req.user.role !== 'admin' && order.userId !== req.user.id) {
+    return res.status(403).json({ error: 'No autorizado' });
+  }
+  if (!['pagado', 'enviado', 'entregado'].includes(order.status)) {
+    return res.status(409).json({ error: 'El comprobante está disponible cuando el pedido está pagado' });
+  }
+  const pdf = await generarComprobante(order.id);
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="comprobante-pedido-${order.id}.pdf"`);
+  res.send(pdf);
 };
 
 exports.syncStatus = async (req, res) => {

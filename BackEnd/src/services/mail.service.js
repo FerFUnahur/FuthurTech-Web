@@ -6,11 +6,21 @@ const MAX_ATTEMPTS = 10;
 const MAX_DELAY = 6 * 60 * 60 * 1000;
 let sending = false;
 
-async function queueEmail({ to, subject, body, replyTo = null }, options = {}) {
-  return Email.create({ recipient: to, subject, body, replyTo }, options);
+async function queueEmail({ to, subject, body, replyTo = null, attachment = null, orderId = null }, options = {}) {
+  return Email.create({ recipient: to, subject, body, replyTo, attachment, orderId }, options);
+}
+
+async function adjuntos(email) {
+  if (email.attachment === 'comprobante' && email.orderId) {
+    const { generarComprobante } = require('./comprobante.service');
+    const pdf = await generarComprobante(email.orderId);
+    return [{ filename: `comprobante-pedido-${email.orderId}.pdf`, content: pdf.toString('base64') }];
+  }
+  return [];
 }
 
 async function deliver(email) {
+  const attachments = await adjuntos(email);
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
@@ -26,6 +36,7 @@ async function deliver(email) {
       subject: email.subject,
       text: email.body,
       ...(email.replyTo ? { reply_to: email.replyTo } : {}),
+      ...(attachments.length ? { attachments } : {}),
     }),
     signal: AbortSignal.timeout(10000),
   });

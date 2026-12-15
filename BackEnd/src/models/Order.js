@@ -28,6 +28,17 @@ const Order = sequelize.define('Order', {
   province: { type: DataTypes.STRING(40), allowNull: true },
   postalCode: { type: DataTypes.STRING(10), allowNull: true },
   notes: { type: DataTypes.STRING(500), allowNull: true },
+  
+  // Datos de facturación
+  billingName: { type: DataTypes.STRING(100), allowNull: true },
+  billingDocType: { type: DataTypes.STRING(4), allowNull: true },       // DNI, CUIT o CUIL
+  billingDocNumber: { type: DataTypes.STRING(11), allowNull: true },
+  billingTaxCondition: { type: DataTypes.STRING(25), allowNull: true }, // consumidor_final, monotributista, ...
+  billingAddress: { type: DataTypes.STRING(200), allowNull: true },
+  billingCity: { type: DataTypes.STRING(100), allowNull: true },
+  billingProvince: { type: DataTypes.STRING(40), allowNull: true },
+  billingPostalCode: { type: DataTypes.STRING(10), allowNull: true },
+  billingEmail: { type: DataTypes.STRING(150), allowNull: true },
 }, { timestamps: true });
 
 module.exports = Order;

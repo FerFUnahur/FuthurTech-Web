@@ -2,6 +2,7 @@ const { OrderItem, Product, User } = require('../models');
 const { queueEmail, sendPendingEmails } = require('./mail.service');
 const { datosTransferencia } = require('../config/pagos');
 const { resumenEnvio } = require('../utils/envio');
+const { resumenFacturacion } = require('../utils/facturacion');
 const { pesos } = require('../utils/formato');
 
 function textoCuenta(datos) {
@@ -33,13 +34,13 @@ async function avisarPedidoPorTransferencia(order) {
     OrderItem.findAll({ where: { orderId: order.id }, include: [Product] }),
   ]);
   const resumen = detalle(order, items);
-
+  const mailComprador = order.billingEmail || comprador?.email;
   if (comprador) {
     await queueEmail({
-      to: comprador.email,
+      to: mailComprador,
       replyTo: process.env.CONTACT_TO || null,
       subject: `Tu pedido #${order.id}: datos para transferir`,
-      body: `¡Hola ${comprador.name}!\n\nRecibimos tu pedido #${order.id}. Para confirmarlo, transferí el total a esta cuenta:\n\nTotal a transferir: ${pesos(order.total)}\n${textoCuenta(datos)}\n\nCuando hagas la transferencia, respondé este mail con el comprobante e indicá el número de pedido (#${order.id}). Apenas la confirmemos te avisamos y coordinamos la entrega.\n\n${resumen}\n\nFuthurTech`,
+      body: `¡Hola ${comprador?.name ?? order.billingName ?? ''}!\n\nRecibimos tu pedido #${order.id}. Para confirmarlo, transferí el total a esta cuenta:\n\nTotal a transferir: ${pesos(order.total)}\n${textoCuenta(datos)}\n\nCuando hagas la transferencia, respondé este mail con el comprobante e indicá el número de pedido (#${order.id}). Apenas la confirmemos te avisamos y coordinamos la entrega.\n\n${resumen}\n\nFuthurTech`,
     });
   }
 
@@ -47,7 +48,7 @@ async function avisarPedidoPorTransferencia(order) {
     await queueEmail({
       to: process.env.CONTACT_TO,
       subject: `Pedido #${order.id} por transferencia (esperando pago)`,
-      body: `Pedido: #${order.id}\nCliente: ${comprador?.name ?? ''} <${comprador?.email ?? ''}>\nTotal a recibir: ${pesos(order.total)}\n\n${resumenEnvio(order)}\n\n${resumen}\n\nCuando llegue la transferencia, entrá a Admin → Pedidos y pasá el pedido a "Pagado": se descuenta el stock y se le avisa al cliente.`,
+      body: `Pedido: #${order.id}\nCliente: ${comprador?.name ?? ''} <${comprador?.email ?? ''}>\nTotal a recibir: ${pesos(order.total)}\n\n${resumenFacturacion(order)}\n\n${resumenEnvio(order)}\n\n${resumen}\n\nCuando llegue la transferencia, entrá a Admin → Pedidos y pasá el pedido a "Pagado": se descuenta el stock y se le avisa al cliente.`,
     });
   }
 
