@@ -32,7 +32,7 @@ function AvisoRetiro({ pedidoId = null, className = '' }) {
               <i className="bi bi-whatsapp me-2"></i>Coordiná el retiro: {CONTACTO.telefono}
             </a>
             <span className="small text-muted">
-              {pedidoId ? 'Escribinos con tu número de pedido.' : 'Después de comprar, escribinos para avisarnos cuándo pasás.'}
+              {pedidoId ? 'Escribinos con tu número de pedido.' : 'Después de comprar, escribinos para coordinar.'}
             </span>
           </div>
         </div>
