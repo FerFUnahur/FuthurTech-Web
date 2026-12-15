@@ -68,7 +68,9 @@ function ProductList() {
           {products.map(p => (
             <Col md={4} lg={3} key={p.id}>
               <Card className="product-card h-100">
-                <div className="card-img-top-placeholder"><i className="bi bi-cpu"></i></div>
+                {p.image
+                  ? <img src={p.image} alt={p.name} className="card-img-top product-card-foto" loading="lazy" />
+                  : <div className="card-img-top-placeholder"><i className="bi bi-cpu"></i></div>}
                 <Card.Body className="d-flex flex-column">
                   <small className="text-muted">{p.Category?.name || 'General'}</small>
                   <Card.Title className="fw-bold mt-1">

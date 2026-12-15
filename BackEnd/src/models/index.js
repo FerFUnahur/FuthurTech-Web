@@ -11,6 +11,7 @@ const LessonProgress = require('./LessonProgress');
 const Certificate = require('./Certificate');
 const ContactMessage = require('./ContactMessage');
 const Email = require('./Email');
+const ProductImage = require('./ProductImage');
 
 User.hasMany(Order, { foreignKey: 'userId' });
 Order.belongsTo(User, { foreignKey: 'userId' });
@@ -22,6 +23,9 @@ Product.belongsTo(Category, { foreignKey: 'categoryId' });
 Category.hasMany(Product, { foreignKey: 'categoryId' });
 
 OrderItem.belongsTo(Product, { foreignKey: 'productId' });
+
+Product.hasMany(ProductImage, { as: 'images', foreignKey: 'productId', onDelete: 'CASCADE' });
+ProductImage.belongsTo(Product, { foreignKey: 'productId' });
 
 Course.belongsTo(User, { as: 'instructor', foreignKey: 'instructorId' });
 Course.belongsTo(Category, { foreignKey: 'categoryId' });
@@ -51,5 +55,5 @@ Certificate.belongsTo(Course, { foreignKey: 'courseId' });
 module.exports = {
   User, Category, Product, Order, OrderItem,
   Course, Module, Lesson, Enrollment, LessonProgress, Certificate,
-  ContactMessage, Email,
+  ContactMessage, Email, ProductImage,
 };

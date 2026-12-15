@@ -535,3 +535,11 @@
     transform: translateY(0);
   }
 }
+
+.product-card-foto { height: 200px; width: 100%; object-fit: contain; background: #fff; padding: 8px; }
+.galeria-producto { background: #fff; border: 1px solid #e9ecef; }
+.galeria-producto-foto { display: block; width: 100%; height: 380px; object-fit: contain; background: #fff; }
+.galeria-miniatura { width: 64px; height: 64px; padding: 2px; border: 2px solid #dee2e6; border-radius: 8px; background: #fff; overflow: hidden; cursor: pointer; }
+.galeria-miniatura img { width: 100%; height: 100%; object-fit: cover; border-radius: 5px; }
+.galeria-miniatura.activa { border-color: var(--azul); }
+@media (max-width: 576px) { .galeria-producto-foto { height: 280px; } }

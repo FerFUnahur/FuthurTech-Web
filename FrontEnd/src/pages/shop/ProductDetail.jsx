@@ -5,6 +5,7 @@ import api from '../../services/api'
 import { useAuth } from '../../context/AuthContext'
 import { useCart } from '../../context/CartContext'
 import { useToast } from '../../context/ToastContext'
+import GaleriaProducto from '../../components/GaleriaProducto'
 
 function ProductDetail() {
   const { id } = useParams()
@@ -42,9 +43,9 @@ function ProductDetail() {
       <Link to="/productos" className="btn btn-outline-secondary btn-sm mb-4"><i className="bi bi-arrow-left me-1"></i>Volver</Link>
       <Row className="g-4">
         <Col md={5}>
-          <div className="card-img-top-placeholder rounded-3" style={{ height: 350 }}>
-            <i className="bi bi-cpu" style={{ fontSize: '5rem' }}></i>
-          </div>
+          <GaleriaProducto
+            fotos={product.images?.length ? product.images : product.image ? [{ id: 'principal', url: product.image }] : []}
+            nombre={product.name} />
         </Col>
         <Col md={7}>
           <small className="text-muted">{product.Category?.name || 'General'}</small>

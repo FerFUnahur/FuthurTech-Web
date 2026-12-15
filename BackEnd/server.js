@@ -13,6 +13,7 @@ const express = require('express');
 const cors = require('cors');
 const sequelize = require('./src/config/database');
 const { seguridadHttp, servirFrontend } = require('./src/config/produccion');
+const { servirUploads } = require('./src/config/uploads');
 require('./src/models/index');
 const { sincronizarOrdenesPendientes } = require('./src/services/sipago.service');
 const { sendPendingEmails } = require('./src/services/mail.service');
@@ -39,6 +40,7 @@ app.use('/api/webhooks', require('./src/routes/webhookRoutes'));
 app.use('/api/contact', require('./src/routes/contactRoutes'));
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
+servirUploads(app);
 servirFrontend(app);
 
 app.use((error, req, res, next) => {
