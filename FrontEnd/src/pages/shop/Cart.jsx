@@ -482,7 +482,10 @@ function Cart() {
                       </div>
                     )}
                     {!cupon && (
-                      <div className="small text-muted mt-1">Válido solo pagando por transferencia. No se suma al descuento por transferencia: se aplica el mayor.</div>
+                      <div className="small text-muted mt-1">
+                        Válido solo pagando por transferencia.
+                        {opciones.descuentoTransferencia > 0 && ' No se suma al descuento por transferencia: se aplica el mayor.'}
+                      </div>
                     )}
                   </div>
                 )}

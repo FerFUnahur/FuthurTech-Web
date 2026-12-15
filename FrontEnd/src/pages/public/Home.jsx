@@ -11,7 +11,7 @@ const PASOS = CURSOS_HABILITADOS
   ]
   : [
     { titulo: 'Elegí tu kit', texto: 'Kits de robótica armables, con los que se pueden crear distintos proyectos.' },
-    { titulo: 'Pagá como prefieras', texto: 'Con tarjeta de crédito o débito, o por transferencia con descuento.' },
+    { titulo: 'Pagá como prefieras', texto: 'Con tarjeta de crédito o débito, o por transferencia bancaria.' },
     { titulo: 'Retiralo', texto: 'Coordinamos con vos el retiro del kit en Hurlingham.' },
   ]
 

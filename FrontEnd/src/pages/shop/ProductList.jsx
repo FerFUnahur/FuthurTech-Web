@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Container, Row, Col, Card, Form, Button, Spinner } from 'react-bootstrap'
 import api from '../../services/api'
 import { useToast } from '../../context/ToastContext'
@@ -14,7 +14,8 @@ function ProductList() {
   const [loading, setLoading] = useState(true)
   const { success, warning, error: toastError } = useToast()
   const { user } = useAuth()
-  const { addItem } = useCart()
+  const { items, addItem } = useCart()
+  const navigate = useNavigate()
 
   const agregarAlCarrito = (p) => {
     if (user?.role === 'admin') {
@@ -23,6 +24,18 @@ function ProductList() {
     }
     addItem({ id: p.id, name: p.name, price: p.price, image: p.image })
     success(`${p.name} se agregó al carrito`)
+  }
+
+  // Lo suma al carrito (si todavía no está) y lleva directo a pagar
+  const comprarAhora = (p) => {
+    if (user?.role === 'admin') {
+      warning('Los administradores no pueden comprar productos')
+      return
+    }
+    if (!items.some(i => i.id === p.id)) {
+      addItem({ id: p.id, name: p.name, price: p.price, image: p.image })
+    }
+    navigate('/carrito')
   }
 
   useEffect(() => {
@@ -78,14 +91,21 @@ function ProductList() {
                     <Link to={`/productos/${p.id}`} className="stretched-link text-reset text-decoration-none">{p.name}</Link>
                   </Card.Title>
                   <Card.Text className="text-muted small flex-grow-1">{p.description.slice(0, 80)}...</Card.Text>
-                  <div className="d-flex justify-content-between align-items-center">
-                    <span className="fw-bold text-azul fs-5">${p.price.toLocaleString('es-AR')}</span>
-                    <Button className="btn-verde position-relative" size="sm" style={{ zIndex: 2 }}
-                      onClick={() => agregarAlCarrito(p)} disabled={p.stock === 0}
-                      aria-label={`Agregar ${p.name} al carrito`}>
-                      {p.stock === 0 ? 'Sin stock' : <><i className="bi bi-cart-plus me-1"></i>Agregar</>}
-                    </Button>
-                  </div>
+                  <div className="fw-bold text-azul fs-5 mb-2">${p.price.toLocaleString('es-AR')}</div>
+                  {p.stock === 0 ? (
+                    <Button variant="secondary" size="sm" disabled>Sin stock</Button>
+                  ) : (
+                    <div className="d-flex gap-2 position-relative" style={{ zIndex: 2 }}>
+                      <Button className="btn-verde flex-grow-1" size="sm" onClick={() => comprarAhora(p)}
+                        aria-label={`Comprar ${p.name}`}>
+                        <i className="bi bi-bag-check me-1"></i>Comprar
+                      </Button>
+                      <Button variant="outline-success" size="sm" onClick={() => agregarAlCarrito(p)}
+                        title="Agregar al carrito" aria-label={`Agregar ${p.name} al carrito`}>
+                        <i className="bi bi-cart-plus"></i>
+                      </Button>
+                    </div>
+                  )}
                 </Card.Body>
               </Card>
             </Col>

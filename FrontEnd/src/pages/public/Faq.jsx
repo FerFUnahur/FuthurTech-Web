@@ -9,7 +9,7 @@ const faqs = [
     { q: '¿Cómo son los cursos?', a: 'Son cursos 100% online y autoasistidos. Cada curso está dividido en módulos con lecciones en video, material teórico y ejercicios prácticos.', cursos: true },
     { q: '¿Obtengo un certificado?', a: 'Sí. Al completar todas las lecciones de un curso, recibirás un certificado digital descargable con un código único de verificación.', cursos: true },
     { q: '¿Cómo compro los kits de robótica?', a: 'Elegí el kit en la sección Productos, agregalo al carrito y completá tus datos. Por ahora los pedidos se retiran en Hurlingham: te escribimos para coordinar el día y horario.' },
-    { q: '¿Cuáles son los medios de pago?', a: 'Tarjeta de crédito o débito a través de SiPago, o transferencia bancaria con descuento. Los precios están expresados en pesos argentinos.' },
+    { q: '¿Cuáles son los medios de pago?', a: 'Tarjeta de crédito o débito a través de SiPago, o transferencia bancaria. Si tenés un cupón de descuento, lo podés usar pagando por transferencia. Los precios están expresados en pesos argentinos.' },
     { q: '¿Puedo ser instructor?', a: 'Sí. Si tenés experiencia en tecnología o robótica, contactanos para sumarte como instructor y crear tus propios cursos.', cursos: true },
     { q: '¿Cómo contactarlos?', a: `Podés usar nuestro formulario de contacto, escribirnos a ${CONTACTO.email} o por WhatsApp al ${CONTACTO.telefono}.` },
 ].filter((faq) => CURSOS_HABILITADOS || !faq.cursos)
