@@ -35,13 +35,6 @@ exports.getById = async (req, res) => {
 };
 
 exports.create = async (req, res) => {
-  if (req.body?.couponCode) {
-    if (paymentMethod !== 'transferencia') {
-      return res.status(400).json({ error: 'Los cupones son válidos solo pagando por transferencia' });
-    }
-    cupon = buscarCupon(req.body.couponCode);
-    if (!cupon) return res.status(400).json({ error: 'El cupón no es válido' });
-  }
   if (req.user.role === 'admin') {
     return res.status(403).json({ error: 'Los administradores no pueden realizar compras' });
   }
@@ -54,7 +47,16 @@ exports.create = async (req, res) => {
   if (paymentMethod === 'transferencia' && !datosTransferencia()) {
     return res.status(400).json({ error: 'El pago por transferencia no está disponible' });
   }
+
   let cupon = null;
+  if (req.body?.couponCode) {
+    if (paymentMethod !== 'transferencia') {
+      return res.status(400).json({ error: 'Los cupones son válidos solo pagando por transferencia' });
+    }
+    cupon = buscarCupon(req.body.couponCode);
+    if (!cupon) return res.status(400).json({ error: 'El cupón no es válido' });
+  }
+
   if (!Array.isArray(items) || items.length === 0 || items.length > 50) {
     return res.status(400).json({ error: 'El carrito está vacío o no es válido' });
   }
@@ -165,7 +167,7 @@ exports.paymentOptions = async (req, res) => {
   });
 };
 
-// Valida un cupon desde el carrito
+// Valida un cupón desde el carrito (no revela la lista de cupones)
 exports.checkCoupon = async (req, res) => {
   const cupon = buscarCupon(req.params.code);
   if (!cupon) return res.status(404).json({ error: 'El cupón no es válido' });

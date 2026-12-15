@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { Container, Row, Col, Card, Form, Button, Spinner } from 'react-bootstrap'
 import api from '../../services/api'
 import { useToast } from '../../context/ToastContext'
+import { useAuth } from '../../context/AuthContext'
+import { useCart } from '../../context/CartContext'
 
 function ProductList() {
   const [products, setProducts] = useState([])
@@ -10,7 +12,18 @@ function ProductList() {
   const [search, setSearch] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [loading, setLoading] = useState(true)
-  const { error: toastError } = useToast()
+  const { success, warning, error: toastError } = useToast()
+  const { user } = useAuth()
+  const { addItem } = useCart()
+
+  const agregarAlCarrito = (p) => {
+    if (user?.role === 'admin') {
+      warning('Los administradores no pueden comprar productos')
+      return
+    }
+    addItem({ id: p.id, name: p.name, price: p.price, image: p.image })
+    success(`${p.name} se agregó al carrito`)
+  }
 
   useEffect(() => {
     api.get('/categories').then(res => setCategories(res.data)).catch(() => {
@@ -58,11 +71,18 @@ function ProductList() {
                 <div className="card-img-top-placeholder"><i className="bi bi-cpu"></i></div>
                 <Card.Body className="d-flex flex-column">
                   <small className="text-muted">{p.Category?.name || 'General'}</small>
-                  <Card.Title className="fw-bold mt-1">{p.name}</Card.Title>
+                  <Card.Title className="fw-bold mt-1">
+                    {/* stretched-link: toda la card lleva al detalle */}
+                    <Link to={`/productos/${p.id}`} className="stretched-link text-reset text-decoration-none">{p.name}</Link>
+                  </Card.Title>
                   <Card.Text className="text-muted small flex-grow-1">{p.description.slice(0, 80)}...</Card.Text>
                   <div className="d-flex justify-content-between align-items-center">
                     <span className="fw-bold text-azul fs-5">${p.price.toLocaleString('es-AR')}</span>
-                    <Button as={Link} to={`/productos/${p.id}`} variant="outline-primary" size="sm">Ver más</Button>
+                    <Button className="btn-verde position-relative" size="sm" style={{ zIndex: 2 }}
+                      onClick={() => agregarAlCarrito(p)} disabled={p.stock === 0}
+                      aria-label={`Agregar ${p.name} al carrito`}>
+                      {p.stock === 0 ? 'Sin stock' : <><i className="bi bi-cart-plus me-1"></i>Agregar</>}
+                    </Button>
                   </div>
                 </Card.Body>
               </Card>
