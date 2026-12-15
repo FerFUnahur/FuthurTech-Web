@@ -8,7 +8,8 @@ import { comprimirImagen } from '../../utils/imagenes'
 const ROWS_PER_PAGE = 10
 const FORM_VACIO = { name: '', description: '', price: '', stock: '', categoryId: '' }
 const MAX_FOTOS = 10
-const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp']
+const EXTENSIONES_FOTO = /\.(jpe?g|jfif|png|webp|gif|bmp)$/i
+const esFoto = (f) => f.type.startsWith('image/') || EXTENSIONES_FOTO.test(f.name)
 
 function AdminProducts() {
   const [products, setProducts] = useState([])
@@ -52,8 +53,8 @@ function AdminProducts() {
   const elegirFotos = (e) => {
     const archivos = Array.from(e.target.files || [])
     e.target.value = ''
-    const validos = archivos.filter(f => TIPOS_FOTO.includes(f.type))
-    if (validos.length < archivos.length) warning('Algunos archivos no son fotos JPG, PNG o WEBP y no se agregaron')
+    const validos = archivos.filter(esFoto)
+    if (validos.length < archivos.length) warning('Algunos archivos no son fotos y no se agregaron')
     const lugar = MAX_FOTOS - fotos.length - pendientes.length
     if (validos.length > lugar) warning(`Cada producto puede tener hasta ${MAX_FOTOS} fotos`)
     const nuevas = validos.slice(0, Math.max(lugar, 0)).map(file => ({
@@ -92,18 +93,21 @@ function AdminProducts() {
   }
 
   const subirPendientes = async (productId) => {
-    let fallidas = 0
+    const errores = []
     for (const [i, foto] of pendientes.entries()) {
       setProgreso(`Subiendo fotos ${i + 1} de ${pendientes.length}...`)
       try {
         const blob = await comprimirImagen(foto.file)
         await api.post(`/products/${productId}/images`, blob, { headers: { 'Content-Type': blob.type } })
-      } catch {
-        fallidas += 1
+      } catch (err) {
+        const motivo = err.response?.status === 413
+          ? 'es demasiado grande para el servidor'
+          : err.response?.data?.error || err.message
+        errores.push(`${foto.file.name}: ${motivo}`)
       }
     }
     setProgreso('')
-    return fallidas
+    return errores
   }
 
   const openNew = () => {
@@ -153,9 +157,9 @@ function AdminProducts() {
         const res = await api.post('/products', data)
         productId = res.data.id
       }
-      const fallidas = pendientes.length ? await subirPendientes(productId) : 0
-      if (fallidas) {
-        toastError(`El producto se guardó, pero ${fallidas} foto(s) no se pudieron subir. Probá de nuevo editándolo.`, 5000)
+      const errores = pendientes.length ? await subirPendientes(productId) : []
+      if (errores.length) {
+        toastError(`El producto se guardó, pero algunas fotos no se subieron: ${errores.join(' · ')}`, 8000)
       } else {
         success(editProduct ? 'Producto actualizado' : 'Producto creado')
       }
@@ -316,7 +320,7 @@ function AdminProducts() {
                     style={{ width: 110, height: 110, borderStyle: 'dashed', cursor: 'pointer' }}>
                     <i className="bi bi-camera fs-3"></i>
                     <span className="small">Agregar fotos</span>
-                    <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={elegirFotos} />
+                    <input type="file" accept="image/*,.jfif" multiple hidden onChange={elegirFotos} />
                   </label>
                 )}
               </div>
