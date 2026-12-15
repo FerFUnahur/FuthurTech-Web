@@ -76,11 +76,11 @@ function Contacto() {
             <div className="d-flex flex-column gap-3">
                             <div>
                 <i className="bi bi-envelope text-verde me-2"></i>
-                <a href={`mailto:${CONTACTO.email}`} className="text-reset">{CONTACTO.email}</a>
+                <a href={`mailto:${CONTACTO.email}`} className="text-reset text-decoration-none">{CONTACTO.email}</a>
               </div>
               <div>
                 <i className="bi bi-whatsapp text-verde me-2"></i>
-                <a href={`https://wa.me/${CONTACTO.whatsapp}`} target="_blank" rel="noopener noreferrer" className="text-reset">{CONTACTO.telefono}</a>
+                <a href={`https://wa.me/${CONTACTO.whatsapp}`} target="_blank" rel="noopener noreferrer" className="text-reset text-decoration-none">{CONTACTO.telefono}</a>
               </div>
               <div><i className="bi bi-geo-alt text-verde me-2"></i> {CONTACTO.ubicacion}</div>
             </div>

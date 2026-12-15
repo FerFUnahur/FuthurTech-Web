@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, Navigate } from 'react-router-dom'
 import { CURSOS_HABILITADOS } from './config/sitio'
 import { AuthProvider } from './context/AuthContext'
 import { CartProvider } from './context/CartContext'
