@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Container, Row, Col, Card, Form, Button, Spinner, InputGroup } from 'react-bootstrap'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
+import { CURSOS_HABILITADOS } from '../../config/sitio'
 
 function Login() {
   const { login, user } = useAuth()
@@ -18,7 +19,7 @@ function Login() {
     } else if (user.role === 'instructor') {
       navigate('/instructor');
     } else {
-      navigate('/guia');
+      navigate(CURSOS_HABILITADOS ? '/guia' : '/productos');
     }
     return null;
   }
@@ -47,7 +48,7 @@ function Login() {
       } else if (userData.role === 'instructor') {
         navigate('/instructor')
       } else if (userData.role === 'student') {
-        navigate('/guia')
+        navigate(CURSOS_HABILITADOS ? '/guia' : '/productos')
       } else {
         navigate('/dashboard')
       }

@@ -39,3 +39,22 @@ export function pesos(valor) {
   const conCentavos = Math.round(numero * 100) % 100 !== 0
   return `$${numero.toLocaleString('es-AR', { minimumFractionDigits: conCentavos ? 2 : 0, maximumFractionDigits: 2 })}`
 }
+
+export const CONDICIONES_IVA = {
+  consumidor_final: 'Consumidor final',
+  monotributista: 'Monotributista',
+  responsable_inscripto: 'Responsable inscripto',
+  exento: 'Exento',
+}
+
+export async function descargarComprobante(api, pedidoId) {
+  const { data } = await api.get(`/orders/${pedidoId}/receipt`, { responseType: 'blob' })
+  const url = URL.createObjectURL(data)
+  const enlace = document.createElement('a')
+  enlace.href = url
+  enlace.download = `comprobante-pedido-${pedidoId}.pdf`
+  document.body.appendChild(enlace)
+  enlace.click()
+  enlace.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}

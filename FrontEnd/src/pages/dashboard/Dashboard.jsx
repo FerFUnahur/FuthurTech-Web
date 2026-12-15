@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import api from '../../services/api'
 import MisPedidos from '../../components/MisPedidos'
+import { CURSOS_HABILITADOS } from '../../config/sitio'
 
 function Dashboard() {
   const { user } = useAuth()
@@ -13,6 +14,7 @@ function Dashboard() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    if (!CURSOS_HABILITADOS) { setLoading(false); return }
     api.get('/enrollments').then(res => setEnrollments(res.data)).catch(() => {
       toastError('Error al cargar los cursos')
     }).finally(() => setLoading(false))
@@ -20,6 +22,20 @@ function Dashboard() {
 
   if (user?.role === 'admin') return <Navigate to="/admin" replace />
   if (user?.role === 'instructor') return <Navigate to="/instructor" replace />
+  if (!CURSOS_HABILITADOS) {
+    return (
+      <Container className="py-5">
+        <div className="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+          <div>
+            <h2 className="fw-bold mb-1">¡Bienvenido, {user?.name}!</h2>
+            <p className="text-muted mb-0">{user?.email}</p>
+          </div>
+          <Button as={Link} to="/dashboard/perfil" variant="outline-primary" size="sm"><i className="bi bi-pencil me-1"></i>Editar Perfil</Button>
+        </div>
+        <MisPedidos />
+      </Container>
+    )
+  }
 
   return (
     <Container className="py-5">

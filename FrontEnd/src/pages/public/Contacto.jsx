@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Container, Row, Col, Form, Button, Alert, Spinner } from 'react-bootstrap'
 import api from '../../services/api'
-
+import { CURSOS_HABILITADOS, CONTACTO } from '../../config/sitio'
 const EMPTY_FORM = { name: '', email: '', topic: '', message: '' }
 
 function Contacto() {
@@ -53,9 +53,9 @@ function Contacto() {
                 <Form.Label>¿Sobre qué querés consultar?</Form.Label>
                 <Form.Select required value={form.topic} onChange={handleChange('topic')}>
                   <option value="">Seleccioná una opción</option>
-                  <option>Cursos</option>
+                  {CURSOS_HABILITADOS && <option>Cursos</option>}
                   <option>Productos</option>
-                  <option>Ser instructor</option>
+                  {CURSOS_HABILITADOS && <option>Ser instructor</option>}
                   <option>Otro</option>
                 </Form.Select>
               </Form.Group>
@@ -74,11 +74,19 @@ function Contacto() {
           <div className="bg-light p-4 rounded-3">
             <h5 className="fw-bold mb-3"><i className="bi bi-info-circle text-azul me-2"></i>Información de contacto</h5>
             <div className="d-flex flex-column gap-3">
-              <div><i className="bi bi-envelope text-verde me-2"></i> info@futhurtech.com</div>
-              <div><i className="bi bi-telephone text-verde me-2"></i> +54 11 5555-0123</div>
-              <div><i className="bi bi-geo-alt text-verde me-2"></i> Buenos Aires, Argentina</div>
-              <div><i className="bi bi-clock text-verde me-2"></i> Lun a Vie: 9:00 - 18:00</div>
+                            <div>
+                <i className="bi bi-envelope text-verde me-2"></i>
+                <a href={`mailto:${CONTACTO.email}`} className="text-reset">{CONTACTO.email}</a>
+              </div>
+              <div>
+                <i className="bi bi-whatsapp text-verde me-2"></i>
+                <a href={`https://wa.me/${CONTACTO.whatsapp}`} target="_blank" rel="noopener noreferrer" className="text-reset">{CONTACTO.telefono}</a>
+              </div>
+              <div><i className="bi bi-geo-alt text-verde me-2"></i> {CONTACTO.ubicacion}</div>
             </div>
+            <Button href={`https://wa.me/${CONTACTO.whatsapp}`} target="_blank" rel="noopener noreferrer" variant="success" className="mt-3 w-100">
+              <i className="bi bi-whatsapp me-2"></i>Escribinos por WhatsApp
+            </Button>
             <hr />
             <p className="text-muted small mb-0">Respondemos todos los mensajes en menos de 24 horas hábiles.</p>
           </div>

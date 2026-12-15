@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { Alert, Badge, Button, Card, Modal, Spinner, Table } from 'react-bootstrap'
 import api from '../services/api'
 import { useCart } from '../context/CartContext'
-import { ESTADOS_PEDIDO, METODOS_PAGO, borrarPedidoEnCurso } from '../utils/pedidos'
+import { ESTADOS_PEDIDO, METODOS_PAGO, borrarPedidoEnCurso, descargarComprobante } from '../utils/pedidos'
 import DatosTransferencia from './DatosTransferencia'
 
 function MisPedidos() {
@@ -74,6 +74,11 @@ function MisPedidos() {
                     <td>
                       <Badge bg={estado.color} text={estado.color === 'warning' ? 'dark' : undefined}>{estado.texto}</Badge>
                       <div className="small text-muted mt-1">{METODOS_PAGO[p.paymentMethod] || ''}</div>
+                      {['pagado', 'enviado', 'entregado'].includes(p.status) && (
+                        <Button size="sm" variant="link" className="p-0 d-block" onClick={() => descargarComprobante(api, p.id).catch(() => {})}>
+                          <i className="bi bi-file-earmark-pdf me-1"></i>Comprobante
+                        </Button>
+                      )}                      
                       {p.paymentMethod === 'transferencia' && p.status === 'pendiente' && (
                         <Button size="sm" variant="link" className="p-0" onClick={() => verDatosTransferencia(p)}>
                           Ver datos para transferir

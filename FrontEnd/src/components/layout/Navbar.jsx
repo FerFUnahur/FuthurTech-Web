@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Navbar as BSNavbar, Nav, NavDropdown, Container, Badge } from 'react-bootstrap'
 import { useAuth } from '../../context/AuthContext'
 import { useCart } from '../../context/CartContext'
+import { CURSOS_HABILITADOS } from '../../config/sitio'
 
 function Navbar() {
   const { user, logout } = useAuth()
@@ -24,7 +25,7 @@ function Navbar() {
           <Nav className="me-auto">
             <Nav.Link as={Link} to="/">Inicio</Nav.Link>
             <Nav.Link as={Link} to="/productos">Productos</Nav.Link>
-            <Nav.Link as={Link} to="/cursos">Cursos</Nav.Link>
+            {CURSOS_HABILITADOS && <Nav.Link as={Link} to="/cursos">Cursos</Nav.Link>}
             <Nav.Link as={Link} to="/nosotros">Nosotros</Nav.Link>
             <Nav.Link as={Link} to="/faq">FAQ</Nav.Link>
             <Nav.Link as={Link} to="/contacto">Contacto</Nav.Link>
@@ -49,7 +50,7 @@ function Navbar() {
                 )}
 
 
-                {user.role === 'student' && (
+                {user.role === 'student' && CURSOS_HABILITADOS && (
                   <NavDropdown.Item as={Link} to="/dashboard">Mi Panel</NavDropdown.Item>
                 )}
 

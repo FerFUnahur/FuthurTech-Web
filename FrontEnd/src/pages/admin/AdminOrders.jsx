@@ -142,6 +142,18 @@ function AdminOrders() {
             <h6 className="fw-bold">Cliente</h6>
             <Dato etiqueta="Nombre" valor={detalle.User?.name} />
             <Dato etiqueta="Email" valor={detalle.User?.email} />
+                        <h6 className="fw-bold mt-3">Facturación</h6>
+            {detalle.billingName ? (
+              <>
+                <Dato etiqueta="Facturar a" valor={detalle.billingName} />
+                <Dato etiqueta={detalle.billingDocType} valor={detalle.billingDocNumber} />
+                <Dato etiqueta="Condición IVA" valor={CONDICIONES_IVA[detalle.billingTaxCondition] || detalle.billingTaxCondition} />
+                <Dato etiqueta="Domicilio" valor={`${detalle.billingAddress}, ${detalle.billingCity}, ${detalle.billingProvince} (${detalle.billingPostalCode})`} />
+                <Dato etiqueta="Mail factura" valor={detalle.billingEmail} />
+              </>
+            ) : (
+              <p className="text-muted small">Este pedido no tiene datos de facturación.</p>
+            )}
 
             <h6 className="fw-bold mt-3">Entrega</h6>
             {detalle.deliveryMethod ? (
@@ -185,6 +197,11 @@ function AdminOrders() {
           </Modal.Body>
         )}
         <Modal.Footer>
+          {detalle && ['pagado', 'enviado', 'entregado'].includes(detalle.status) && (
+            <Button variant="outline-primary" onClick={() => descargarComprobante(api, detalle.id).catch(() => toastError('No se pudo descargar el comprobante'))}>
+              <i className="bi bi-file-earmark-pdf me-2"></i>Comprobante PDF
+            </Button>
+          )}
           <Button variant="secondary" onClick={() => setDetalle(null)}>Cerrar</Button>
         </Modal.Footer>
       </Modal>

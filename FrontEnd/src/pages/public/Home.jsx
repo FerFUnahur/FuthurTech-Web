@@ -1,6 +1,19 @@
 import { useAuth } from '../../context/AuthContext'
 import { Link } from 'react-router-dom'
 import { Container, Row, Col, Button } from 'react-bootstrap'
+import { CURSOS_HABILITADOS } from '../../config/sitio'
+
+const PASOS = CURSOS_HABILITADOS
+  ? [
+    { titulo: 'Registrate', texto: 'Creá tu cuenta gratis y accedé a todos los cursos y productos.' },
+    { titulo: 'Aprendé', texto: 'Cursos autoasistidos con videos, teoría y proyectos prácticos.' },
+    { titulo: 'Certificate', texto: 'Completá los cursos y obtené certificados descargables.' },
+  ]
+  : [
+    { titulo: 'Elegí tu kit', texto: 'Kits de robótica armables, con los que se pueden crear distintos proyectos.' },
+    { titulo: 'Pagá como prefieras', texto: 'Con tarjeta de crédito o débito, o por transferencia con descuento.' },
+    { titulo: 'Retiralo', texto: 'Coordinamos con vos el retiro del kit en Hurlingham.' },
+  ]
 
 function Home() {
   const { user } = useAuth()
@@ -14,10 +27,20 @@ function Home() {
           <Row className="align-items-center">
             <Col lg={7}>
               <h1>Transformá tu futuro con <span className="text-verde">tecnología</span> y <span className="text-naranja">robótica</span></h1>
-              <p className="hero-lead fs-5 my-4">Cursos autoasistidos, kits de robótica y una comunidad apasionada por la innovación. Todo lo que necesitás para dar el próximo paso.</p>
+              <p className="hero-lead fs-5 my-4">
+                {CURSOS_HABILITADOS
+                  ? 'Cursos autoasistidos, kits de robótica y una comunidad apasionada por la innovación. Todo lo que necesitás para dar el próximo paso.'
+                  : 'Kits de robótica armables y dinámicos para aprender programación, electrónica y lógica creando tus propios proyectos.'}
+              </p>
               <div className="d-flex gap-3 flex-wrap">
-                <Button as={Link} to="/cursos" size="lg" className="btn-verde fw-bold px-4">Explorar Cursos</Button>
-                <Button as={Link} to="/productos" size="lg" variant="outline-light" className="fw-bold px-4">Ver Productos</Button>
+                {CURSOS_HABILITADOS ? (
+                  <>
+                    <Button as={Link} to="/cursos" size="lg" className="btn-verde fw-bold px-4">Explorar Cursos</Button>
+                    <Button as={Link} to="/productos" size="lg" variant="outline-light" className="fw-bold px-4">Ver Productos</Button>
+                  </>
+                ) : (
+                  <Button as={Link} to="/productos" size="lg" className="btn-verde fw-bold px-4">Ver los kits</Button>
+                )}
               </div>
             </Col>
             <Col lg={5} className="d-none d-lg-block">
@@ -37,6 +60,7 @@ function Home() {
         </Container>
       </section>
 
+      {CURSOS_HABILITADOS && (
       <section className="stats-bar">
         <Container>
           <Row className="text-center">
@@ -47,32 +71,21 @@ function Home() {
           </Row>
         </Container>
       </section>
+      )}
 
       <section className="py-5">
         <Container>
           <h2 className="section-title text-center">¿Cómo funciona?</h2>
           <Row className="g-4">
-            <Col md={4}>
-              <div className="step-card">
-                <div className="step-number">1</div>
-                <h5 className="fw-bold">Registrate</h5>
-                <p className="text-muted">Creá tu cuenta gratis y accedé a todos los cursos y productos.</p>
-              </div>
-            </Col>
-            <Col md={4}>
-              <div className="step-card">
-                <div className="step-number">2</div>
-                <h5 className="fw-bold">Aprendé</h5>
-                <p className="text-muted">Cursos autoasistidos con videos, teoría y proyectos prácticos.</p>
-              </div>
-            </Col>
-            <Col md={4}>
-              <div className="step-card">
-                <div className="step-number">3</div>
-                <h5 className="fw-bold">Certificate</h5>
-                <p className="text-muted">Completá los cursos y obtené certificados descargables.</p>
-              </div>
-            </Col>
+            {PASOS.map((paso, i) => (
+              <Col md={4} key={paso.titulo}>
+                <div className="step-card">
+                  <div className="step-number">{i + 1}</div>
+                  <h5 className="fw-bold">{paso.titulo}</h5>
+                  <p className="text-muted">{paso.texto}</p>
+                </div>
+              </Col>
+            ))}
           </Row>
         </Container>
       </section>
@@ -86,15 +99,18 @@ function Home() {
               </h2>
               <p className="fs-5 text-muted">
                 {role === 'admin'
-                  ? 'Gestiona usuarios, cursos y pedidos desde el panel de administración.'
+                  ? `Gestiona usuarios, ${CURSOS_HABILITADOS ? 'cursos, ' : ''}productos y pedidos desde el panel de administración.`
                   : role === 'instructor' 
                   ? 'Gestiona tus cursos y seguimiento de estudiantes desde tu panel docente.'
-                  : 'Unite a FuthurTech y formá parte de la próxima generación de innovadores. Cursos, kits y una comunidad que te acompaña.'
+                  : CURSOS_HABILITADOS
+                  ? 'Unite a FuthurTech y formá parte de la próxima generación de innovadores. Cursos, kits y una comunidad que te acompaña.'
+                  : 'Elegí tu kit de robótica y empezá a construir tus propios proyectos.'
                 }
               </p>
               <Button 
                 as={Link} 
                 to={
+                  !CURSOS_HABILITADOS && role !== 'admin' && role !== 'instructor' ? '/productos' :
                   !isLoggedIn ? '/registro' : 
                   role === 'student' ? '/guia' : 
                   role === 'instructor' ? '/instructor' :
@@ -102,7 +118,7 @@ function Home() {
                 } 
                 size="lg" 
                 className="btn-verde fw-bold px-4">
-                {!isLoggedIn ? 'Comenzá Ahora' : role === 'student' ? 'Comenzá Ahora' : 'Ir a mi Panel'}
+                {role === 'admin' || role === 'instructor' ? 'Ir a mi Panel' : CURSOS_HABILITADOS ? 'Comenzá Ahora' : 'Ver los kits'}
               </Button>
             </Col>
             <Col lg={6} className="text-center">

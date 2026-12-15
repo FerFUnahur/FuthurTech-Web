@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Routes, Route } from 'react-router-dom'
+import { CURSOS_HABILITADOS } from './config/sitio'
 import { AuthProvider } from './context/AuthContext'
 import { CartProvider } from './context/CartContext'
 import { ToastProvider } from './context/ToastContext'
@@ -79,9 +80,15 @@ function App() {
               <Route path="/productos" element={<ProductList />} />
               <Route path="/productos/:id" element={<ProductDetail />} />
               <Route path="/carrito" element={<ProtectedRoute><Cart /></ProtectedRoute>} />
-              <Route path="/cursos" element={<CourseList />} />
-              <Route path="/cursos/:id" element={<CourseDetail />} />
-              <Route path="/cursos/:courseId/leccion/:lessonId" element={<ProtectedRoute><LessonView /></ProtectedRoute>} />
+              {CURSOS_HABILITADOS ? (
+                <>
+                  <Route path="/cursos" element={<CourseList />} />
+                  <Route path="/cursos/:id" element={<CourseDetail />} />
+                  <Route path="/cursos/:courseId/leccion/:lessonId" element={<ProtectedRoute><LessonView /></ProtectedRoute>} />
+                </>
+              ) : (
+                <Route path="/cursos/*" element={<Navigate to="/productos" replace />} />
+              )}
               <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
               <Route path="/dashboard/perfil" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
               <Route path="/dashboard/certificados" element={<StudentRoute><Certificates /></StudentRoute>} />

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Container, Row, Col } from 'react-bootstrap'
+import { CURSOS_HABILITADOS } from '../../config/sitio'
 
 function Footer() {
   return (
@@ -15,7 +16,7 @@ function Footer() {
             <div className="d-flex flex-column gap-1">
               <Link to="/" className="footer-link">Inicio</Link>
               <Link to="/productos" className="footer-link">Productos</Link>
-              <Link to="/cursos" className="footer-link">Cursos</Link>
+              {CURSOS_HABILITADOS && <Link to="/cursos" className="footer-link">Cursos</Link>}
               <Link to="/nosotros" className="footer-link">Nosotros</Link>
             </div>
           </Col>

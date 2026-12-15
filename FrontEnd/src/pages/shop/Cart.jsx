@@ -5,7 +5,7 @@ import { useCart } from '../../context/CartContext'
 import { useToast } from '../../context/ToastContext'
 import api from '../../services/api'
 import { useState, useEffect } from 'react'
-import { PROVINCIAS, guardarPedidoEnCurso, leerPedidoEnCurso, borrarPedidoEnCurso, pesos } from '../../utils/pedidos'
+import { PROVINCIAS, CONDICIONES_IVA, guardarPedidoEnCurso, leerPedidoEnCurso, borrarPedidoEnCurso, pesos } from '../../utils/pedidos'
 import DatosTransferencia from '../../components/DatosTransferencia'
 
 const ENVIO_VACIO = {
@@ -14,6 +14,35 @@ const ENVIO_VACIO = {
 }
 
 function validarEnvio(e) {
+  const FACTURACION_VACIA = {
+  name: '', docType: 'DNI', docNumber: '', taxCondition: 'consumidor_final',
+  address: '', city: '', province: '', postalCode: '', email: '',
+}
+
+// Dígito verificador de CUIT/CUIL (misma cuenta que el backend)
+function cuitValido(n) {
+  if (!/^\d{11}$/.test(n)) return false
+  const pesosCuit = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2]
+  let digito = 11 - (pesosCuit.reduce((t, p, i) => t + p * Number(n[i]), 0) % 11)
+  if (digito === 11) digito = 0
+  if (digito === 10) digito = 9
+  return digito === Number(n[10])
+}
+
+// Mismas reglas que el backend, para avisar antes de enviar
+function validarFacturacion(f) {
+  if (f.name.trim().length < 3) return 'Ingresá el nombre y apellido (o la razón social) para la factura'
+  const numero = f.docNumber.replace(/\D/g, '')
+  if (f.docType === 'DNI' && !/^\d{7,8}$/.test(numero)) return 'Ingresá un DNI válido (7 u 8 números)'
+  if (f.docType !== 'DNI' && !cuitValido(numero)) return `Ingresá un ${f.docType} válido (11 números)`
+  if (f.taxCondition !== 'consumidor_final' && f.docType !== 'CUIT') return 'Para esa condición frente al IVA, ingresá el CUIT'
+  if (f.address.trim().length < 5) return 'Ingresá el domicilio de facturación (calle y número)'
+  if (f.city.trim().length < 2) return 'Ingresá la localidad de facturación'
+  if (!f.province) return 'Elegí la provincia de facturación'
+  if (!/^[A-Z]?\d{4}[A-Z]{0,3}$/.test(f.postalCode.toUpperCase().replace(/\s/g, ''))) return 'Ingresá un código postal válido (ej: 1686)'
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) return 'Ingresá un correo válido para enviarte la factura'
+  return ''
+  }
   if (e.recipientName.trim().length < 3) return 'Ingresá el nombre y apellido de quien recibe'
   if (!/^\+?\d{8,15}$/.test(e.phone.replace(/[^\d+]/g, ''))) return 'Ingresá un teléfono válido, con código de área'
   if (!/^\d{7,8}$/.test(e.dni.replace(/\D/g, ''))) return 'Ingresá un DNI válido (7 u 8 números)'
@@ -36,6 +65,9 @@ function Cart() {
   const [orderSuccess, setOrderSuccess] = useState(null) 
   const [envio, setEnvio] = useState({ ...ENVIO_VACIO, recipientName: user?.name || '' })
   const [errorEnvio, setErrorEnvio] = useState('')
+  const [facturacion, setFacturacion] = useState({ ...FACTURACION_VACIA, name: user?.name || '', email: user?.email || '' })
+  const [errorFacturacion, setErrorFacturacion] = useState('')
+  const cambiarFacturacion = (campo) => (e) => setFacturacion({ ...facturacion, [campo]: e.target.value })
   const [aviso, setAviso] = useState(null) 
   const [opciones, setOpciones] = useState({ envioADomicilio: false, sipago: true, transferencia: false, cuotasSinInteres: 0, descuentoTransferencia: 0 })
   const [metodoPago, setMetodoPago] = useState('sipago')
@@ -101,13 +133,16 @@ function Cart() {
     }
     const problema = validarEnvio(envio)
     setErrorEnvio(problema)
-    if (problema) return
+    const problemaFacturacion = validarFacturacion(facturacion)
+    setErrorFacturacion(problemaFacturacion)
+    if (problema || problemaFacturacion) return
 
     setOrdering(true)
     try {
       const res = await api.post('/orders', {
         items: items.map(i => ({ productId: i.id, quantity: i.quantity })),
         shipping: envio,
+        billing: facturacion,
         paymentMethod: metodoPago,
       })
       if (res.data.transferencia) {
@@ -289,6 +324,64 @@ function Cart() {
                     : 'Te vamos a escribir para coordinar el día y horario de retiro.'}
                 </p>
                 {errorEnvio && <Alert variant="danger" className="mt-3 mb-0 py-2">{errorEnvio}</Alert>}
+              </Card.Body>
+            </Card>
+          )}
+
+          {user?.role !== 'admin' && (
+            <Card className="border-0 shadow-sm mb-4">
+              <Card.Body className="p-4">
+                <h5 className="fw-bold mb-1"><i className="bi bi-receipt me-2 text-verde"></i>Datos de facturación</h5>
+                <p className="text-muted small mb-3">Los usamos para emitir tu factura y enviártela por correo.</p>
+                <Row className="g-3">
+                  <Col md={6}>
+                    <Form.Label>Nombre y apellido o razón social *</Form.Label>
+                    <Form.Control value={facturacion.name} onChange={cambiarFacturacion('name')} maxLength={100} autoComplete="name" />
+                  </Col>
+                  <Col md={6}>
+                    <Form.Label>Condición frente al IVA *</Form.Label>
+                    <Form.Select value={facturacion.taxCondition} onChange={cambiarFacturacion('taxCondition')}>
+                      {Object.entries(CONDICIONES_IVA).map(([valor, texto]) => <option key={valor} value={valor}>{texto}</option>)}
+                    </Form.Select>
+                  </Col>
+                  <Col md={3}>
+                    <Form.Label>Tipo de documento *</Form.Label>
+                    <Form.Select value={facturacion.docType} onChange={cambiarFacturacion('docType')}>
+                      <option value="DNI">DNI</option>
+                      <option value="CUIT">CUIT</option>
+                      <option value="CUIL">CUIL</option>
+                    </Form.Select>
+                  </Col>
+                  <Col md={3}>
+                    <Form.Label>Número *</Form.Label>
+                    <Form.Control inputMode="numeric" value={facturacion.docNumber} onChange={cambiarFacturacion('docNumber')}
+                      placeholder={facturacion.docType === 'DNI' ? 'Sin puntos' : 'Sin guiones'} maxLength={13} />
+                  </Col>
+                  <Col md={6}>
+                    <Form.Label>Correo para recibir la factura *</Form.Label>
+                    <Form.Control type="email" value={facturacion.email} onChange={cambiarFacturacion('email')} maxLength={150} autoComplete="email" />
+                  </Col>
+                  <Col md={6}>
+                    <Form.Label>Domicilio (calle y número) *</Form.Label>
+                    <Form.Control value={facturacion.address} onChange={cambiarFacturacion('address')} maxLength={200} autoComplete="street-address" />
+                  </Col>
+                  <Col md={6}>
+                    <Form.Label>Localidad *</Form.Label>
+                    <Form.Control value={facturacion.city} onChange={cambiarFacturacion('city')} maxLength={100} autoComplete="address-level2" />
+                  </Col>
+                  <Col md={6}>
+                    <Form.Label>Provincia *</Form.Label>
+                    <Form.Select value={facturacion.province} onChange={cambiarFacturacion('province')}>
+                      <option value="">Elegí una provincia</option>
+                      {PROVINCIAS.map(p => <option key={p} value={p}>{p}</option>)}
+                    </Form.Select>
+                  </Col>
+                  <Col md={6}>
+                    <Form.Label>Código postal *</Form.Label>
+                    <Form.Control value={facturacion.postalCode} onChange={cambiarFacturacion('postalCode')} placeholder="1686" maxLength={10} autoComplete="postal-code" />
+                  </Col>
+                </Row>
+                {errorFacturacion && <Alert variant="danger" className="mt-3 mb-0 py-2">{errorFacturacion}</Alert>}
               </Card.Body>
             </Card>
           )}
