@@ -3,7 +3,7 @@ import { Navbar as BSNavbar, Nav, NavDropdown, Container, Badge } from 'react-bo
 import { useAuth } from '../../context/AuthContext'
 import { useCart } from '../../context/CartContext'
 import { CURSOS_HABILITADOS } from '../../config/sitio'
-import logo from '../../assets/logo-horizontal-blanco.svg'
+import logo from '../../../assets/logo-horizontal-blanco.svg'
 
 function Navbar() {
   const { user, logout } = useAuth()
