@@ -14,7 +14,7 @@ function seguridadHttp(app) {
   app.use(helmet({
     contentSecurityPolicy: {
       directives: {
-        'img-src': ["'self'", 'data:', 'https:'],   
+        'img-src': ["'self'", 'data:', 'blob:', 'https:'], 
         'frame-src': ["'self'", 'https:'],           
         'upgrade-insecure-requests': null,          
       },
