@@ -3,6 +3,7 @@ import { Navbar as BSNavbar, Nav, NavDropdown, Container, Badge } from 'react-bo
 import { useAuth } from '../../context/AuthContext'
 import { useCart } from '../../context/CartContext'
 import { CURSOS_HABILITADOS } from '../../config/sitio'
+import logo from '../../assets/logo-horizontal-blanco.svg'
 
 function Navbar() {
   const { user, logout } = useAuth()
@@ -18,7 +19,7 @@ function Navbar() {
     <BSNavbar expand="lg" className="navbar-custom" sticky="top">
       <Container>
         <BSNavbar.Brand as={Link} to="/" className="fw-bold text-white">
-          <img src="./assets/logo-horizontal-blanco.svg" alt="Futhur Tech S.A." className="logo-navbar" />
+          <img src={logo} alt="Futhur Tech S.A." className="logo-navbar" />
         </BSNavbar.Brand>
         <BSNavbar.Toggle aria-controls="main-navbar" />
         <BSNavbar.Collapse id="main-navbar">
