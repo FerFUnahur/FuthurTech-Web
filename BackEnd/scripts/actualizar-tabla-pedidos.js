@@ -3,7 +3,7 @@ require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true
 
 const { DataTypes } = require('sequelize');
 const sequelize = require('../src/config/database');
-const { Order, Email } = require('../src/models');
+const { Order, Email, User } = require('../src/models');
 
 const texto = (largo) => ({ type: DataTypes.STRING(largo), allowNull: true });
 
@@ -35,6 +35,10 @@ const COLUMNAS_PEDIDOS = {
   billingEmail: texto(150),
 };
 
+const COLUMNAS_USUARIOS = {
+  phone: texto(20),
+};
+
 const COLUMNAS_MAILS = {
   attachment: texto(20),
   orderId: { type: DataTypes.INTEGER, allowNull: true },
@@ -58,6 +62,7 @@ async function main() {
   const qi = sequelize.getQueryInterface();
   await agregarColumnas(qi, Order, COLUMNAS_PEDIDOS);
   await agregarColumnas(qi, Email, COLUMNAS_MAILS);
+  await agregarColumnas(qi, User, COLUMNAS_USUARIOS);
   console.log('\nListo. Reiniciá el servidor para que tome los cambios.');
 }
 

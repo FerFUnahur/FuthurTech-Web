@@ -2,6 +2,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { User } = require('../models');
 const { JWT_SECRET } = require('../middleware/auth');
+const { normalizarTelefono, telefonoValido } = require('../utils/telefono');
 
 const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -9,6 +10,7 @@ const publicUser = (user) => ({
   id: user.id,
   name: user.name,
   email: user.email,
+  phone: user.phone || '',
   role: user.role,
   avatar: user.avatar,
   bio: user.bio,
@@ -29,6 +31,9 @@ exports.register = async (req, res) => {
     if (typeof password !== 'string' || password.length < 6) {
       return res.status(400).json({ error: 'La contraseña debe tener al menos 6 caracteres' });
     }
+    if (!telefonoValido(req.body?.phone)) {
+      return res.status(400).json({ error: 'Ingresá un teléfono válido, con código de área' });
+    }
 
     const exists = await User.findOne({ where: { email } });
     if (exists) return res.status(400).json({ error: 'El email ya está registrado' });
@@ -37,7 +42,7 @@ exports.register = async (req, res) => {
     // El rol NUNCA se toma del pedido: toda cuenta nueva es de estudiante.
     // Los instructores los asigna un administrador desde el panel.
     const user = await User.create({
-      name: name.trim(), email, password: hashed, role: 'student', birthDate: birthDate || null,
+      name: name.trim(), email, phone: normalizarTelefono(req.body.phone), password: hashed, role: 'student', birthDate: birthDate || null,
     });
     const token = jwt.sign({ id: user.id }, JWT_SECRET, { expiresIn: '7d' });
     res.status(201).json({ token, user: publicUser(user) });

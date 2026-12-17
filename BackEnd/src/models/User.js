@@ -7,6 +7,7 @@ const User = sequelize.define('User', {
   email: { type: DataTypes.STRING, allowNull: false, unique: true },
   password: { type: DataTypes.STRING, allowNull: false },
   role: { type: DataTypes.ENUM('student', 'instructor', 'admin'), defaultValue: 'student' },
+  phone: { type: DataTypes.STRING(20), allowNull: true },
   avatar: { type: DataTypes.STRING, defaultValue: '' },
   bio: { type: DataTypes.TEXT, defaultValue: '' },
   birthDate: { type: DataTypes.DATEONLY, allowNull: true,validate: {

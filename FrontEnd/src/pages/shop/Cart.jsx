@@ -15,7 +15,7 @@ const ENVIO_VACIO = {
 }
 
 const FACTURACION_VACIA = {
-  name: '', docType: 'DNI', docNumber: '', taxCondition: 'consumidor_final',
+  name: '', phone: '', docType: 'DNI', docNumber: '', taxCondition: 'consumidor_final',
   address: '', city: '', province: '', postalCode: '', email: '',
 }
 
@@ -32,6 +32,7 @@ function cuitValido(n) {
 // Mismas reglas que el backend, para avisar antes de enviar
 function validarFacturacion(f) {
   if (f.name.trim().length < 3) return 'Ingresá el nombre y apellido (o la razón social) para la factura'
+  if (!/^\+?\d{8,15}$/.test(f.phone.replace(/[^\d+]/g, ''))) return 'Ingresá un teléfono válido, con código de área'
   const numero = f.docNumber.replace(/\D/g, '')
   if (f.docType === 'DNI' && !/^\d{7,8}$/.test(numero)) return 'Ingresá un DNI válido (7 u 8 números)'
   if (f.docType !== 'DNI' && !cuitValido(numero)) return `Ingresá un ${f.docType} válido (11 números)`
@@ -65,11 +66,22 @@ function Cart() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [ordering, setOrdering] = useState(false)
   const [orderSuccess, setOrderSuccess] = useState(null) 
-  const [envio, setEnvio] = useState({ ...ENVIO_VACIO, recipientName: user?.name || '' })
+  const [envio, setEnvio] = useState({ ...ENVIO_VACIO, recipientName: user?.name || '', phone: user?.phone || '' })
   const [errorEnvio, setErrorEnvio] = useState('')
-  const [facturacion, setFacturacion] = useState({ ...FACTURACION_VACIA, name: user?.name || '', email: user?.email || '' })
+  const [facturacion, setFacturacion] = useState({ ...FACTURACION_VACIA, name: user?.name || '', phone: user?.phone || '', email: user?.email || '' })
   const [errorFacturacion, setErrorFacturacion] = useState('')
   const cambiarFacturacion = (campo) => (e) => setFacturacion({ ...facturacion, [campo]: e.target.value })
+
+  // Si la sesión carga después, completa con los datos de la cuenta (sin pisar lo que ya escribió)
+  useEffect(() => {
+    if (!user) return
+    setFacturacion(f => ({
+      ...f,
+      name: f.name || user.name || '',
+      phone: f.phone || user.phone || '',
+      email: f.email || user.email || '',
+    }))
+  }, [user])
   const [aviso, setAviso] = useState(null) 
   const [opciones, setOpciones] = useState({ envioADomicilio: false, sipago: true, transferencia: false, cuotasSinInteres: 0, descuentoTransferencia: 0 })
   const [metodoPago, setMetodoPago] = useState('sipago')
@@ -174,8 +186,8 @@ function Cart() {
     try {
       const res = await api.post('/orders', {
         items: items.map(i => ({ productId: i.id, quantity: i.quantity })),
-        shipping: opciones.envioADomicilio ? envio : { deliveryMethod: 'retiro', recipientName: facturacion.name.trim() },
-        billing: facturacion,
+        shipping: opciones.envioADomicilio ? envio : { deliveryMethod: 'retiro', recipientName: facturacion.name.trim(), phone: facturacion.phone.trim() },
+        billing: (({ phone, ...resto }) => resto)(facturacion),
         paymentMethod: metodoPago,
         ...(metodoPago === 'transferencia' && cupon ? { couponCode: cupon.codigo } : {}),
       })
@@ -375,6 +387,11 @@ function Cart() {
                   <Col md={6}>
                     <Form.Label>Nombre y apellido o razón social *</Form.Label>
                     <Form.Control value={facturacion.name} onChange={cambiarFacturacion('name')} maxLength={100} autoComplete="name" />
+                  </Col>
+                  <Col md={6}>
+                    <Form.Label>Teléfono celular *</Form.Label>
+                    <Form.Control type="tel" value={facturacion.phone} onChange={cambiarFacturacion('phone')}
+                      placeholder="11 5555-1234" maxLength={20} autoComplete="tel" />
                   </Col>
                   <Col md={6}>
                     <Form.Label>Condición frente al IVA *</Form.Label>

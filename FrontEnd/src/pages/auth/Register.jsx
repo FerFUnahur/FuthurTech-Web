@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { Container, Row, Col, Card, Form, Button, Spinner, InputGroup } from 'react-bootstrap'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
@@ -8,12 +8,12 @@ function Register() {
   const { register, user } = useAuth()
   const { success, error: toastError } = useToast()
   const navigate = useNavigate()
-  const [form, setForm] = useState({ name: '', email: '', password: '', confirmPassword: '', birthDate: '' })
+  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', confirmPassword: '', birthDate: '' })
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
 
-  if (user) { navigate('/dashboard'); return null }
+  if (user) return <Navigate to="/dashboard" replace />
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -26,6 +26,10 @@ function Register() {
       toastError('Ingresá un email válido')
       return
     }
+    if (!/^\+?\d{8,15}$/.test(form.phone.replace(/[^\d+]/g, ''))) {
+      toastError('Ingresá un teléfono válido, con código de área (ej: 11 5555-1234)')
+      return
+    }
     if (form.password.length < 6) {
       toastError('La contraseña debe tener al menos 6 caracteres')
       return
@@ -36,7 +40,7 @@ function Register() {
     }
     setLoading(true)
     try {
-      await register({ name: form.name.trim(), email: form.email, password: form.password, birthDate: form.birthDate })
+      await register({ name: form.name.trim(), email: form.email, phone: form.phone.trim(), password: form.password, birthDate: form.birthDate })
       success('¡Cuenta creada exitosamente!')
       navigate('/dashboard')
     } catch {
@@ -61,6 +65,12 @@ function Register() {
                 <Form.Group className="mb-3">
                   <Form.Label>Email</Form.Label>
                   <Form.Control type="email" value={form.email} onChange={e => setForm({...form, email: e.target.value})} placeholder="tu@email.com" />
+                </Form.Group>
+                <Form.Group className="mb-3">
+                  <Form.Label>Teléfono celular</Form.Label>
+                  <Form.Control type="tel" value={form.phone} onChange={e => setForm({...form, phone: e.target.value})}
+                    placeholder="11 5555-1234" maxLength={20} autoComplete="tel" required />
+                  <Form.Text className="text-muted">Con código de área. Lo usamos para coordinar la entrega de tus pedidos.</Form.Text>
                 </Form.Group>
                 <Form.Group className="mb-3">
                   <Form.Label>Fecha de nacimiento</Form.Label>

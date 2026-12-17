@@ -10,6 +10,7 @@ function Profile() {
   const [form, setForm] = useState({
     name: user?.name || '',
     email: user?.email || '',
+    phone: user?.phone || '',
     birthDate: user?.birthDate || '',
     bio: user?.bio || '',
   })
@@ -19,6 +20,7 @@ function Profile() {
     setForm({
       name: user?.name || '',
       email: user?.email || '',
+      phone: user?.phone || '',
       birthDate: user?.birthDate || '',
       bio: user?.bio || '',
     })
@@ -31,8 +33,8 @@ function Profile() {
       const res = await api.put(`/users/${user.id}`, form)
       setUser(res.data.user)
       success('Perfil actualizado correctamente')
-    } catch {
-      toastError('Error al guardar el perfil')
+    } catch (err) {
+      toastError(err?.response?.data?.error || 'Error al guardar el perfil')
     } finally {
       setSaving(false)
     }
@@ -58,6 +60,11 @@ function Profile() {
                 <Form.Group className="mb-3">
                   <Form.Label>Email</Form.Label>
                   <Form.Control type="email" value={form.email} onChange={e => setForm({...form, email: e.target.value})} required />
+                </Form.Group>
+                <Form.Group className="mb-3">
+                  <Form.Label>Teléfono celular</Form.Label>
+                  <Form.Control type="tel" value={form.phone} onChange={e => setForm({...form, phone: e.target.value})}
+                    placeholder="11 5555-1234" maxLength={20} autoComplete="tel" />
                 </Form.Group>
                 <Form.Group className="mb-3">
                   <Form.Label>Fecha de nacimiento</Form.Label>

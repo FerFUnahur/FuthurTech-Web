@@ -1,3 +1,4 @@
+const { telefonoValido, normalizarTelefono } = require('../utils/telefono');
 const { User, Order, Enrollment, Certificate, Course, LessonProgress } = require('../models');
 
 const ROLES = ['student', 'instructor', 'admin'];
@@ -31,7 +32,7 @@ exports.update = async (req, res) => {
     return res.status(403).json({ error: 'No puedes editar este usuario' });
   }
 
-  const { role, active, name, email, avatar, bio, birthDate } = req.body;
+  const { role, active, name, email, avatar, bio, birthDate, phone } = req.body;
   const updates = {};
 
   // Los usuarios solo pueden editar sus propios datos (excepto email)
@@ -40,6 +41,12 @@ exports.update = async (req, res) => {
     if (avatar !== undefined) updates.avatar = avatar;
     if (bio !== undefined) updates.bio = bio;
     if (birthDate !== undefined) updates.birthDate = birthDate || null;
+    if (phone !== undefined) {
+      if (phone && !telefonoValido(phone)) {
+        return res.status(400).json({ error: 'Ingresá un teléfono válido, con código de área' });
+      }
+      updates.phone = phone ? normalizarTelefono(phone) : null;
+    }
     // No permitir que un admin se desactive a sí mismo
     if (active !== undefined && req.user.id === user.id && !active && req.user.role === 'admin') {
       return res.status(403).json({ error: 'No puedes desactivarte a ti mismo' });
@@ -70,6 +77,7 @@ exports.update = async (req, res) => {
       id: user.id,
       name: user.name,
       email: user.email,
+      phone: user.phone || '',
       role: user.role,
       avatar: user.avatar,
       bio: user.bio,
