@@ -16,6 +16,7 @@ const CUPONES = {
   POLOHUR15: 15,
   UNAHUR15: 15,
   UIO15: 15,
+  CREDICOOP15: 15,
 };
 
 function normalizarCupon(codigo) {
